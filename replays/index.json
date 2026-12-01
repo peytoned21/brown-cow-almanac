@@ -1,6 +1,44 @@
 [
  {
   "y": 2026,
+  "wk": 12,
+  "file": "2026-w12.json",
+  "games": [
+   [
+    "jones",
+    "taliaferro"
+   ],
+   [
+    "brown",
+    "yang"
+   ],
+   [
+    "foxhall",
+    "maxey"
+   ],
+   [
+    "copp",
+    "dejarnette"
+   ],
+   [
+    "mccarthy",
+    "edwards"
+   ],
+   [
+    "barry",
+    "olsen"
+   ]
+  ],
+  "comeback": {
+   "winner": "jones",
+   "loser": "taliaferro",
+   "low": 0.215,
+   "at": 29927650,
+   "when": "Wed 9:10pm"
+  }
+ },
+ {
+  "y": 2026,
   "wk": 11,
   "file": "2026-w11.json",
   "games": [
