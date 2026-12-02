@@ -85,19 +85,13 @@ def points_allowed(get, lg, sp, sched_games):
                     a[0] += pts; a[1] += 1
 
 
-def gp(p):
-    """Weeks this season with a recorded actual score (approximate games played)."""
-    return sum(1 for s in p.get('stats') or [] if s.get('statSourceId') == 0 and s.get('statSplitTypeId') == 1
-               and s.get('seasonId') in (None, SEASON) and (s.get('appliedTotal') or s.get('stats')))
-
-
 def player_row(p, sp, extra=None):
     own = p.get('ownership') or {}
     row = {
         'id': p['id'], 'name': p.get('fullName'), 'pos': POS.get(p.get('defaultPositionId'), '?'),
         'team': PRO.get(p.get('proTeamId'), p.get('proTeamId')), 'injury': p.get('injuryStatus') or 'ACTIVE',
         'proj': stat(p, sp, 1, 1), 'actual': stat(p, sp, 0, 1),
-        'season': stat(p, 0, 0, 0), 'gamesPlayed': gp(p), 'seasonProj': stat(p, 0, 1, 0),
+        'season': stat(p, 0, 0, 0), 'restOfSeasonProj': stat(p, 0, 1, 0),
         'last3': [WEEKLY.get(p['id'], {}).get(w, stat(p, w, 0, 1)) for w in range(max(1, sp - 3), sp)],
         'owned': round(own.get('percentOwned') or 0, 1), 'ownedChange': round(own.get('percentChange') or 0, 1),
         'started': round(own.get('percentStarted') or 0, 1),
