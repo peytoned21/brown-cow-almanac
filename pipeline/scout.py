@@ -46,6 +46,37 @@ def stat(p, sp, source, split):
     return None
 
 
+ALLOWED = {}  # defense abbrev -> pos -> [points, games] (rostered players' scores against that defense)
+
+
+def points_allowed(get, lg, sp, sched_games):
+    """Fantasy points each NFL defense has allowed to each position this season, from the league's weekly box
+    scores (every rostered player who played). sched_games: {(week, team): opponent}."""
+    for w in range(1, sp):
+        try:
+            d = get(f'{lg}?view=mBoxscore&view=mMatchupScore&scoringPeriodId={w}')
+        except Exception:
+            continue
+        seen = set()
+        for m in d.get('schedule') or []:
+            if m.get('matchupPeriodId') != w:
+                continue
+            for side in (m.get('home'), m.get('away')):
+                for e in ((side or {}).get('rosterForCurrentScoringPeriod') or {}).get('entries') or []:
+                    p = e['playerPoolEntry']['player']
+                    if p['id'] in seen:
+                        continue
+                    seen.add(p['id'])
+                    team = PRO.get(p.get('proTeamId')); opp = sched_games.get((w, team))
+                    pts = next((st.get('appliedTotal') for st in p.get('stats') or []
+                                if st.get('scoringPeriodId') == w and st.get('statSourceId') == 0), None)
+                    if not opp or pts is None:
+                        continue
+                    pos = POS.get(p.get('defaultPositionId'), '?')
+                    a = ALLOWED.setdefault(opp, {}).setdefault(pos, [0.0, 0])
+                    a[0] += pts; a[1] += 1
+
+
 def player_row(p, sp, extra=None):
     own = p.get('ownership') or {}
     row = {
@@ -138,6 +169,14 @@ def main():
         for w in range(sp, 19):
             row.setdefault(str(w), 'BYE')
         ahead[PRO[t['id']]] = dict(sorted(row.items(), key=lambda kv: int(kv[0])))
+    past = {}
+    for t in (sched.get('settings') or {}).get('proTeams') or []:
+        if not t['id']:
+            continue
+        for w, gl in (t.get('proGamesByScoringPeriod') or {}).items():
+            for g in gl:
+                home = g.get('homeProTeamId') == t['id']
+                past[(int(w), PRO[t['id']])] = PRO.get(g.get('awayProTeamId') if home else g.get('homeProTeamId'))
     byes = sorted(PRO[t['id']] for t in (sched.get('settings') or {}).get('proTeams') or [] if t.get('byeWeek') == sp and t['id'])
 
     full = get(f'{lg}?view=mTeam&view=mRoster&view=mMatchupScore&scoringPeriodId={sp}')
@@ -227,6 +266,7 @@ def main():
     weekly_history(get, lg, sp)
     for pid, r in fa.items():
         r['last3'] = [WEEKLY.get(pid, {}).get(w, r['last3'][j] if j < len(r['last3']) else None) for j, w in enumerate(range(max(1, sp - 3), sp))]
+    points_allowed(get, lg, sp, past)
     my_roster = roster(me, sp)
     opp_roster = roster(teams[opp_id], sp) if opp_id else []
     top_fa = sorted(fa.values(), key=lambda r: (-(r['proj'] or 0)))
@@ -248,6 +288,8 @@ def main():
         'score': score, 'lastWeek': last_result,
         'standings': sorted((tsum(t) for t in meta), key=lambda r: r['seed'] or 99),
         'freeAgents': top_fa,
+        'allRosters': [{**tsum(t['id']), 'roster': roster(t, sp)} for t in full['teams'] if t['id'] != me['id']],
+        'pointsAllowed': {dfn: {pos: [round(v[0], 1), v[1], round(v[0] / v[1], 2)] for pos, v in m.items()} for dfn, m in ALLOWED.items()},
         'transactions': tx[:40],
         'nfl': {'games': sorted(games.values(), key=lambda g: g['kickoff']), 'byes': byes, 'ahead': ahead},
         'playoffs': {'teams': ss.get('playoffTeamCount'), 'weeksPerRound': ss.get('playoffMatchupPeriodLength'),
