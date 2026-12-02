@@ -35,12 +35,19 @@ def weekly_history(get, lg, sp):
             for side in (m.get('home'), m.get('away')):
                 for e in ((side or {}).get('rosterForCurrentScoringPeriod') or {}).get('entries') or []:
                     for st in e['playerPoolEntry']['player'].get('stats') or []:
+                        if st.get('seasonId') not in (None, SEASON):
+                            continue
                         if st.get('scoringPeriodId') == w and st.get('statSourceId') == 0 and st.get('appliedTotal') is not None:
                             WEEKLY.setdefault(e['playerId'], {})[w] = round(st['appliedTotal'], 1)
 
 
+SEASON = None  # set in main(): stats from other seasons (ESPN also returns last year's totals) are ignored
+
+
 def stat(p, sp, source, split):
     for s in p.get('stats') or []:
+        if SEASON and s.get('seasonId') not in (None, SEASON):
+            continue
         if s.get('scoringPeriodId') == sp and s.get('statSourceId') == source and s.get('statSplitTypeId') == split:
             return round(s.get('appliedTotal') or 0, 1)
     return None
@@ -69,12 +76,19 @@ def points_allowed(get, lg, sp, sched_games):
                     seen.add(p['id'])
                     team = PRO.get(p.get('proTeamId')); opp = sched_games.get((w, team))
                     pts = next((st.get('appliedTotal') for st in p.get('stats') or []
-                                if st.get('scoringPeriodId') == w and st.get('statSourceId') == 0), None)
+                                if st.get('scoringPeriodId') == w and st.get('statSourceId') == 0
+                                and st.get('seasonId') in (None, SEASON)), None)
                     if not opp or pts is None:
                         continue
                     pos = POS.get(p.get('defaultPositionId'), '?')
                     a = ALLOWED.setdefault(opp, {}).setdefault(pos, [0.0, 0])
                     a[0] += pts; a[1] += 1
+
+
+def gp(p):
+    """Weeks this season with a recorded actual score (approximate games played)."""
+    return sum(1 for s in p.get('stats') or [] if s.get('statSourceId') == 0 and s.get('statSplitTypeId') == 1
+               and s.get('seasonId') in (None, SEASON) and (s.get('appliedTotal') or s.get('stats')))
 
 
 def player_row(p, sp, extra=None):
@@ -83,7 +97,7 @@ def player_row(p, sp, extra=None):
         'id': p['id'], 'name': p.get('fullName'), 'pos': POS.get(p.get('defaultPositionId'), '?'),
         'team': PRO.get(p.get('proTeamId'), p.get('proTeamId')), 'injury': p.get('injuryStatus') or 'ACTIVE',
         'proj': stat(p, sp, 1, 1), 'actual': stat(p, sp, 0, 1),
-        'season': stat(p, 0, 0, 0), 'restOfSeasonProj': stat(p, 0, 1, 0),
+        'season': stat(p, 0, 0, 0), 'gamesPlayed': gp(p), 'seasonProj': stat(p, 0, 1, 0),
         'last3': [WEEKLY.get(p['id'], {}).get(w, stat(p, w, 0, 1)) for w in range(max(1, sp - 3), sp)],
         'owned': round(own.get('percentOwned') or 0, 1), 'ownedChange': round(own.get('percentChange') or 0, 1),
         'started': round(own.get('percentStarted') or 0, 1),
@@ -134,6 +148,8 @@ def main():
     get_public = make_get('')
     now = datetime.datetime.now(datetime.timezone.utc)
     y = a.year or (now.year if now.month >= 8 else now.year - 1)
+    global SEASON
+    SEASON = y
     lg = f'{B}/seasons/{y}/segments/0/leagues/{lid}'
 
     base = get(f'{lg}?view=mSettings&view=mStatus&view=mTeam')

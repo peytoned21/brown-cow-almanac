@@ -14,7 +14,7 @@ sent is one email to Peyton.
    through the `scout.yml` workflow. Start a fresh run and wait for it (see the task prompt). Each file has:
    `rules` (lineup slots, waiver type and timing, trade deadline in ms), `me` (record, seed, waiverRank, roster with
    slot, eligible slots, injury, proj = this week's ESPN projection, actual = this week so far, last3 = actual points
-   in each of the previous three weeks, season, restOfSeasonProj, owned/ownedChange/started %, lastNews),
+   in each of the previous three weeks, season = actual points this season, gamesPlayed, seasonProj = ESPN full-season projection, owned/ownedChange/started %, lastNews),
    `opponent` (same), `score` (this week's live totals), `lastWeek`, `standings`, `freeAgents` (status FREEAGENT or
    WAIVERS, with `waiverClears` for waiver players), `transactions` (league adds/drops/trades, newest first), `nfl`
    (this week's games with kickoff in UTC, and teams on bye), `news` (ESPN blurbs keyed by player id).
