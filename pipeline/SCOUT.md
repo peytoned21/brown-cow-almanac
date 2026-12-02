@@ -72,6 +72,19 @@ a contested claim (1 = first).
 - Late season: from the trade deadline on, rosters only change through waivers; in the playoffs, think about the
   playoff weeks' schedules.
 
+## Playoff prep
+
+The scout file has `playoffs` (teams, first week, weeks per round) and `nfl.ahead` (each NFL team's opponent and
+kickoff for every remaining week, or BYE). Once a team of Peyton's has clinched a playoff spot (almanac `odds` row:
+`po` = 1.0; `bye` = 1.0 means a first-round bye), add a short playoff-prep block to that league every day:
+- Which weeks are his playoff games (skip a bye week), and his roster's schedule for those weeks: byes, weak
+  matchups, and Thursday / Friday / Saturday / holiday games whose lineups lock early.
+- Stashes worth a bench spot for those weeks: injured players with a stated return before or during the playoffs
+  (quote the news), handcuffs, and D/ST and kickers with good playoff-week matchups (pick them up the week before).
+- What can be dropped: players out for the season, players whose bye or matchups make them useless in those weeks.
+- Regular-season games left after clinching matter less; say what they still decide (seed, opponent) and favour
+  moves that help the playoff weeks.
+
 ## Day-of-week focus (ET, on top of the daily lineup check)
 
 - **Monday**: Sunday recap (every starter's score, best and worst calls, bench points left out), matchup status
