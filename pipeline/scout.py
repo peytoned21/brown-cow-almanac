@@ -122,6 +122,22 @@ def main():
             key = g.get('id')
             games[key] = {'kickoff': _utc(g['date'] / 1000).strftime('%Y-%m-%dT%H:%MZ'),
                           'away': PRO.get(g.get('awayProTeamId')), 'home': PRO.get(g.get('homeProTeamId'))}
+    # rest of the NFL season, per team: opponent and kickoff for each remaining scoring period (playoff planning)
+    ahead = {}
+    for t in (sched.get('settings') or {}).get('proTeams') or []:
+        if not t['id']:
+            continue
+        row = {}
+        for w, gl in (t.get('proGamesByScoringPeriod') or {}).items():
+            if int(w) < sp:
+                continue
+            for g in gl:
+                home = g.get('homeProTeamId') == t['id']
+                opp = PRO.get(g.get('awayProTeamId') if home else g.get('homeProTeamId'))
+                row[w] = ('vs ' if home else '@ ') + str(opp) + ' ' + _utc(g['date'] / 1000).strftime('%a %m/%d %H:%MZ')
+        for w in range(sp, 19):
+            row.setdefault(str(w), 'BYE')
+        ahead[PRO[t['id']]] = dict(sorted(row.items(), key=lambda kv: int(kv[0])))
     byes = sorted(PRO[t['id']] for t in (sched.get('settings') or {}).get('proTeams') or [] if t.get('byeWeek') == sp and t['id'])
 
     full = get(f'{lg}?view=mTeam&view=mRoster&view=mMatchupScore&scoringPeriodId={sp}')
@@ -233,7 +249,9 @@ def main():
         'standings': sorted((tsum(t) for t in meta), key=lambda r: r['seed'] or 99),
         'freeAgents': top_fa,
         'transactions': tx[:40],
-        'nfl': {'games': sorted(games.values(), key=lambda g: g['kickoff']), 'byes': byes},
+        'nfl': {'games': sorted(games.values(), key=lambda g: g['kickoff']), 'byes': byes, 'ahead': ahead},
+        'playoffs': {'teams': ss.get('playoffTeamCount'), 'weeksPerRound': ss.get('playoffMatchupPeriodLength'),
+                     'firstWeek': (ss.get('matchupPeriodCount') or 0) + 1, 'seedingRule': ss.get('playoffSeedingRule')},
         'news': news(get_public, news_ids),
     }
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
