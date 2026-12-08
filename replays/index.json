@@ -1,6 +1,44 @@
 [
  {
   "y": 2026,
+  "wk": 13,
+  "file": "2026-w13.json",
+  "games": [
+   [
+    "yang",
+    "taliaferro"
+   ],
+   [
+    "foxhall",
+    "jones"
+   ],
+   [
+    "maxey",
+    "brown"
+   ],
+   [
+    "edwards",
+    "dejarnette"
+   ],
+   [
+    "barry",
+    "copp"
+   ],
+   [
+    "olsen",
+    "mccarthy"
+   ]
+  ],
+  "comeback": {
+   "winner": "edwards",
+   "loser": "dejarnette",
+   "low": 0.052,
+   "at": 29943336,
+   "when": "Sun 6:36pm"
+  }
+ },
+ {
+  "y": 2026,
   "wk": 12,
   "file": "2026-w12.json",
   "games": [

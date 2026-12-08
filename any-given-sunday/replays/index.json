@@ -1,6 +1,40 @@
 [
  {
   "y": 2026,
+  "wk": 13,
+  "file": "2026-w13.json",
+  "games": [
+   [
+    "schlossberg",
+    "shackleton"
+   ],
+   [
+    "viverito",
+    "burckle"
+   ],
+   [
+    "edwards",
+    "shankar"
+   ],
+   [
+    "sanghvi",
+    "murphy"
+   ],
+   [
+    "leone",
+    "staehelin"
+   ]
+  ],
+  "comeback": {
+   "winner": "shackleton",
+   "loser": "schlossberg",
+   "low": 0.008,
+   "at": 29943278,
+   "when": "Sun 5:38pm"
+  }
+ },
+ {
+  "y": 2026,
   "wk": 12,
   "file": "2026-w12.json",
   "games": [
