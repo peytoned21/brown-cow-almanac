@@ -502,6 +502,35 @@ td.tm-cell .chip { margin-top: 3px; }
 tr.is-me td:first-child, tr.is-me th:first-child { box-shadow: inset 4px 0 0 var(--brass); }
 tr.is-me { box-shadow: none !important; }
 .yw { margin-bottom: 22px; }
+.pp { margin-bottom: 22px; }
+.pp-in { padding: 16px 18px; display: grid; gap: 14px; position: relative; overflow: hidden; background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--turf) 10%, transparent), transparent 55%), var(--sheet); }
+.pp-head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; }
+.pp-head h2 { margin: 2px 0 0; font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: clamp(22px, 3.2vw, 30px); line-height: 1; }
+.pp-head a { color: var(--brass); text-decoration: none; font-weight: 700; }
+.pp-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #d23b2a; margin-right: 6px; vertical-align: 1px; animation: lvp 1.4s ease-in-out infinite; }
+.pp-seeds { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 10px; }
+.pp-t { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; gap: 2px 10px; align-items: center; padding: 10px 12px 10px 10px; border-radius: 9px; border: 1px solid var(--rule); background: linear-gradient(180deg, color-mix(in srgb, var(--mc) 13%, var(--sheet)), var(--sheet) 75%); border-top: 4px solid var(--mc); transition: transform .3s ease; }
+.pp-t.me { box-shadow: 0 0 0 2px color-mix(in srgb, var(--brass) 70%, transparent); }
+.pp-t.pts { border-style: dashed; border-top-style: solid; }
+.pp-n { grid-row: 1 / span 2; font-family: var(--display); font-weight: 900; font-size: 40px; line-height: .9; color: var(--mc); min-width: .7em; text-align: center; }
+.pp-who { min-width: 0; display: flex; align-items: baseline; gap: 6px; justify-content: space-between; }
+.pp-who b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-who .num { font-family: var(--mono); font-size: 13px; font-weight: 700; }
+.pp-t .sub { grid-column: 2; font-family: var(--mono); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-r { display: inline-flex; gap: 5px; align-items: baseline; flex-shrink: 0; }
+.pp-mv { font-family: var(--mono); font-size: 10.5px; font-weight: 700; }
+.pp-mv.up { color: var(--turf); } .pp-mv.dn { color: var(--loss); }
+.pp-tag { display: inline-block; font-family: var(--mono); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; padding: 1px 5px; border-radius: 3px; background: var(--brass-soft); color: var(--brass); margin-right: 4px; vertical-align: 1px; }
+.pp-bub { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; align-items: center; padding-top: 2px; border-top: 1px dashed var(--rule); padding-top: 12px; }
+.pp-bub .k { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.pp-chase { display: grid; gap: 6px; }
+.pp-row { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 6.2em; gap: 10px; align-items: center; font-size: 13.5px; }
+.pp-row.me b { color: var(--brass); }
+.pp-row .num { font-family: var(--mono); font-size: 12.5px; text-align: right; }
+.pp-track { height: 8px; border-radius: 4px; background: var(--sheet-2); position: relative; overflow: hidden; }
+.pp-track i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--mc); transition: width .9s cubic-bezier(.2,.8,.2,1); }
+.pp-track.hold i { box-shadow: 0 0 0 1px color-mix(in srgb, var(--mc) 50%, transparent), 0 0 12px color-mix(in srgb, var(--mc) 55%, transparent); }
+@media (max-width: 700px) { .pp-t .sub { white-space: normal; } .pp-seeds { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pp-n { font-size: 32px; } .pp-bub { grid-template-columns: 1fr; } .pp-row { grid-template-columns: 6.2em minmax(0, 1fr) 5.6em; } }
 .yw-in { padding: 18px 20px; display: grid; gap: 16px; border-top: 5px solid var(--mc); background: linear-gradient(180deg, color-mix(in srgb, var(--mc) 9%, var(--sheet)), var(--sheet) 60%); }
 .yw-head { display: flex; gap: 14px; align-items: center; }
 .yw-head h2 { margin: 2px 0; font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: clamp(26px, 4vw, 38px); line-height: 1; }
@@ -1096,6 +1125,56 @@ main:has(> .foldable) { gap: 22px; }
     document.querySelectorAll(`#view a.mgr[href="#m-${ME}"], #ticker [data-k="${ME}"]`).forEach((a) => {
       const el = a.closest('tr, .lv, .pv, .pv-row, .goat-row, .riv, .mcard, .ends-l li, .tk'); if (el) el.classList.add('is-me'); });
   }
+  // Live playoff picture for the last regular-season week: every game's projected final (or final score) counts as
+  // the result, so the seeds, the points spot and the chase behind it move with the games.
+  function picSrc(wk) {
+    if (liveOk(LIVE) && LIVE.wk === wk) {
+      const v = liveView(), on = v.games.some((g) => g.status !== 'pre');
+      if (on) return { mode: v.games.every((g) => g.status === 'final') ? 'final' : 'live', upd: v.updated, odds: v.odds, games: v.games.map((g) => ({ h: g.h, a: g.a, hp: g.status === 'final' ? g.hs : g.hp, ap: g.status === 'final' ? g.as_ : g.ap })) };
+    }
+    const P = D.live.preview; if (!P || P.wk !== wk) return null;
+    return { mode: 'pre', games: P.games.map((g) => ({ h: g.h, a: g.a, hp: g.hp, ap: g.ap })) };
+  }
+  function picSeeds(E, games) {
+    const W = { ...E.W0 }, L = { ...E.L0 }, PF = { ...E.PF0 }, H = { ...E.H0 }, wk = {};
+    games.forEach((g) => { const hw = g.hp >= g.ap, w = hw ? g.h : g.a, l = hw ? g.a : g.h; W[w] += 1; L[l] += 1; H[w + '>' + l] = (H[w + '>' + l] || 0) + 1; PF[g.h] += g.hp; PF[g.a] += g.ap; wk[g.h] = g.hp; wk[g.a] = g.ap; });
+    return { W, L, PF, wk, ...mSeeds(E, W, PF, H) };
+  }
+  function pictureHtml() {
+    if (!D.meta.cur || !D.live || !D.live.machine) return '';
+    const M = D.live.machine; if (!M.games.length) return '';
+    const wks = [...new Set(M.games.map((g) => g[0]))]; if (wks.length !== 1) return '';
+    const wk = wks[0], src = picSrc(wk); if (!src || !src.games.length) return '';
+    const E = mEngine(), S = picSeeds(E, src.games), P = D.live.preview, B = src.mode !== 'pre' && P && P.wk === wk ? picSeeds(E, P.games) : null;
+    const po = {}; if (src.odds && src.odds.length) src.odds.forEach((o) => { po[o.tid] = o.po; }); else (D.odds || []).forEach((o) => { const t = E.byKey[o.key]; if (t) po[t.tid] = o.po; });
+    const meT = meValid() && E.byKey[ME] ? E.byKey[ME].tid : null, sh = (t) => esc(mShort(E, t));
+    const k = M.pw ? M.po - M.pw : M.po;
+    const tiles = S.seeds.map((t, i) => {
+      const was = B ? B.order.indexOf(t) : i, mv = was - i;
+      const tag = M.pw && i >= k ? `<span class="pp-tag">Pts</span>${S.W[t]}–${S.L[t]}` : `${S.W[t]}–${S.L[t]}`;
+      return `<li class="pp-t${t === meT ? ' me' : ''}${M.pw && i >= k ? ' pts' : ''}" style="--mc:${COLORS[E.byTid[t].key]}"><span class="pp-n">${i + 1}</span>
+        <span class="pp-who"><b>${sh(t)}</b><span class="pp-r">${po[t] != null ? `<span class="num" data-anim="pp-${t}" data-v="${po[t]}" data-fmt="pct">${pct(po[t])}</span>` : ''}</span></span>
+        <span class="sub">${tag} · wk <span data-anim="ppw-${t}" data-v="${S.wk[t] || 0}">${f1(S.wk[t] || 0)}</span>${mv ? ` <span class="pp-mv ${mv > 0 ? 'up' : 'dn'}" title="${mv > 0 ? 'Up' : 'Down'} ${Math.abs(mv)} since kickoff">${mv > 0 ? '▲' : '▼'}${Math.abs(mv)}</span>` : ''}</span></li>`;
+    }).join('');
+    let chase = '', label = '';
+    if (M.pw) {
+      const top = S.order.slice(0, k), rest = E.tids.filter((t) => !top.includes(t)).sort((a, b) => S.PF[b] - S.PF[a]), hold = rest[M.pw - 1];
+      const show = rest.slice(0, 4), lo = Math.min(...show.map((t) => S.PF[t])) - 15, hi = S.PF[rest[0]];
+      label = 'Race for the points spot';
+      chase = show.map((t, i) => `<div class="pp-row${t === meT ? ' me' : ''}" style="--mc:${COLORS[E.byTid[t].key]}"><span><b>${sh(t)}</b> <span class="muted num">${S.W[t]}–${S.L[t]}</span></span><span class="pp-track${i < M.pw ? ' hold' : ''}"><i style="width:${Math.max(4, Math.round(((S.PF[t] - lo) / Math.max(1, hi - lo)) * 100))}%"></i></span><span class="num">${i < M.pw ? `<b data-anim="ppt-${t}" data-v="${S.PF[t]}">${f1(S.PF[t])}</b>` : `−<span data-anim="ppg-${t}" data-v="${S.PF[hold] - S.PF[t]}">${f1(S.PF[hold] - S.PF[t])}</span>`}</span></div>`).join('');
+    } else {
+      const out = S.order.slice(M.po, M.po + 3);
+      label = 'First teams out';
+      chase = out.map((t) => `<div class="pp-row${t === meT ? ' me' : ''}" style="--mc:${COLORS[E.byTid[t].key]}"><span><b>${sh(t)}</b></span><span class="muted num" style="text-align:left">${S.W[t]}–${S.L[t]}</span><span class="num">${f1(S.PF[t])}</span></div>`).join('');
+    }
+    const upd = src.upd ? new Date(src.upd) : null, when = upd && !isNaN(upd) ? ` · ${upd.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
+    const eb = src.mode === 'live' ? `<span class="pp-dot"></span>Week ${wk} · live projected finals${when}` : src.mode === 'final' ? `Week ${wk} · final scores` : `Week ${wk} · ESPN projections before kickoff`;
+    const how = M.pw ? `Top ${k} by record, then the highest scorer of everyone else. ` : '';
+    return `<section class="pp"><div class="sheet pp-in"><div class="pp-head"><div><span class="eyebrow">${eb}</span><h2>Playoff picture right now</h2></div><a class="eyebrow" href="#machine">Run scenarios →</a></div>
+      <ol class="pp-seeds" style="--n:${Math.min(S.seeds.length, 6)}">${tiles}</ol>
+      <div class="pp-bub"><span class="k">${label}</span><div class="pp-chase">${chase}</div></div>
+      <p class="note">${how}Every game counts as its ${src.mode === 'pre' ? 'projected score' : 'projected final, or its final score once it ends'}, and the higher one wins. Percentages are playoff odds${src.mode === 'live' ? ' from the live simulation' : ''}${B ? '; arrows show the change since kickoff' : ''}.</p></div></section>`;
+  }
   function yourWeekHtml() {
     if (!meValid() || !D.meta.cur || !D.live || !D.live.machine) return '';
     const M = D.live.machine, me = M.teams.find((t) => t.key === ME); if (!me) return '';
@@ -1352,6 +1431,8 @@ main:has(> .foldable) { gap: 22px; }
   function redrawLive() {
     const slot = document.getElementById('live-slot'); if (slot && liveOk(LIVE)) animSwap(slot, liveHtml(slot.dataset.full !== 'false'));
     const yw = document.querySelector('#view .yw'); if (yw) animSwap(yw, yourWeekHtml(), true);
+    const pp = document.querySelector('#view .pp'); if (pp) animSwap(pp, pictureHtml(), true);
+    else if (location.hash === '' || location.hash === '#' || location.hash === '#home') { const h = pictureHtml(); if (h) { const anchor = document.querySelector('#view .yw') || document.querySelector('#view #live-slot'); if (anchor) anchor.insertAdjacentHTML(anchor.classList.contains('yw') ? 'afterend' : 'beforebegin', h); } }
     renderTicker(); markMe(); mastState(); fitTables(); mLiveBtn();
   }
   async function pollLive() {
@@ -1905,7 +1986,7 @@ main:has(> .foldable) { gap: 22px; }
     if (copp) facts.push(card('Always a bridesmaid', [1], copp.ru.length, mlink(copp.key), `Runner-up finishes: ${copp.ru.join(', ')}. Finally won it in ${copp.titles.join(', ')}.`, () => ''));
     const ws = R.winStreak[0]; facts.push(card('Longest win streak', [1], ws.n, mlink(ws.key), `${ws.start[0]} Wk ${ws.start[1]} through ${ws.end[0]} Wk ${ws.end[1]}`, () => ''));
     const lk = R.lucky[0]; facts.push(card('Luckiest season', [1], sgn(lk.luck), mlink(lk.key, lk.mgr), `${slink(lk.y)}: went ${wl(lk.w, lk.l)} but scored like a ${f1(lk.exp)}-win team`, () => ''));
-    let html = mePromptHtml() + yourWeekHtml();
+    let html = mePromptHtml() + yourWeekHtml() + pictureHtml();
     if (cur) {
       const lastKey = `${cur.y}-${cur.played}`;
       html += matchupsHtml(false).replace('<div id="live-slot">', '<div id="live-slot" data-full="false">');
