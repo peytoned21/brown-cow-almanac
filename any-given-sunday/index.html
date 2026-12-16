@@ -386,6 +386,20 @@ td.tm-cell .chip { margin-top: 3px; }
 .mx-t.on { background: color-mix(in srgb, var(--mc) 16%, var(--sheet)); border-color: var(--mc); }
 .mx-t.off { opacity: .45; }
 .mx-t.on.auto { background: color-mix(in srgb, var(--mc) 8%, var(--sheet)); border-style: dashed; }
+.mx-sc { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
+.mx-sc input { font: inherit; font-family: var(--mono); font-size: 16px; width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); color: var(--ink); -moz-appearance: textfield; }
+.mx-sc input::-webkit-outer-spin-button, .mx-sc input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.mx-sc input::placeholder { color: var(--faint); }
+.mx-sc input.r { text-align: right; }
+.mx-sc input.set { border-color: var(--ink); }
+.mx-sc input.auto { border-style: dashed; }
+.mx-sc .mx-scl { font-family: var(--mono); font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: .04em; }
+.mx-race { margin-top: 12px; }
+.mx-race table { width: 100%; border-collapse: collapse; }
+.mx-race th, .mx-race td { padding: 6px 6px; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.mx-race tr.wc td { background: var(--turf-soft); }
+.mx-race tr.me td:first-child { font-weight: 700; }
+.mx-race .est { color: var(--muted); font-style: italic; }
 .mx-lev { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); padding: 2px 4px 0; }
 .mx-lev b { color: var(--ink); }
 .mx-lev.mine { color: var(--brass); }
@@ -1338,7 +1352,7 @@ main:has(> .foldable) { gap: 22px; }
   function redrawLive() {
     const slot = document.getElementById('live-slot'); if (slot && liveOk(LIVE)) animSwap(slot, liveHtml(slot.dataset.full !== 'false'));
     const yw = document.querySelector('#view .yw'); if (yw) animSwap(yw, yourWeekHtml(), true);
-    renderTicker(); markMe(); mastState(); fitTables();
+    renderTicker(); markMe(); mastState(); fitTables(); mLiveBtn();
   }
   async function pollLive() {
     try {
@@ -1410,7 +1424,8 @@ main:has(> .foldable) { gap: 22px; }
 
   // ------------------------------------------------------------- playoff machine
   const views = {};
-  const MCH = { auto: {}, picks: {}, focus: null, wk: null, base: null, bk: {}, E: null };
+  const MCH = { auto: {}, picks: {}, focus: null, wk: null, base: null, bk: {}, E: null, sc: {}, scAuto: {} };
+  const mScBoth = (s) => s && s.h != null && s.a != null && s.h !== s.a;
   const mKey = (g) => `${g[0]}-${g[1]}-${g[2]}`;
   function mEngine() {
     const M = D.live.machine, T = M.teams, tids = T.map((t) => t.tid);
@@ -1460,10 +1475,14 @@ main:has(> .foldable) { gap: 22px; }
     let unpicked = 0;
     E.M.games.forEach((g) => {
       const [, h, a, ph] = g; let p = MCH.picks[mKey(g)];
+      const sc = MCH.sc[mKey(g)] || {};
+      if (mScBoth(sc)) p = sc.h > sc.a ? 'h' : 'a';
       if (p) { const w = p === 'h' ? h : a, l = p === 'h' ? a : h; Wp[w] += 1; Lp[l] += 1; }
-      else { unpicked++; rem[h]++; rem[a]++; p = ph >= 0.5 ? 'h' : 'a'; }
+      else { unpicked++; rem[h]++; rem[a]++; p = sc.h != null || sc.a != null ? ((sc.h != null ? sc.h : E.byTid[h].mu) > (sc.a != null ? sc.a : E.byTid[a].mu) ? 'h' : 'a') : ph >= 0.5 ? 'h' : 'a'; }
       const w = p === 'h' ? h : a, l = p === 'h' ? a : h;
-      W[w] += 1; H[w + '>' + l] = (H[w + '>' + l] || 0) + 1; PF[h] += E.byTid[h].mu; PF[a] += E.byTid[a].mu;
+      let sh = sc.h != null ? sc.h : E.byTid[h].mu, sa = sc.a != null ? sc.a : E.byTid[a].mu;
+      if ((sc.h != null) !== (sc.a != null) && (sh > sa) !== (p === 'h')) { if (sc.h != null) sa = p === 'h' ? sh - 0.1 : sh + 0.1; else sh = p === 'h' ? sa + 0.1 : sa - 0.1; }
+      W[w] += 1; H[w + '>' + l] = (H[w + '>' + l] || 0) + 1; PF[h] += sh; PF[a] += sa;
     });
     return { W, PF, H, Wp, Lp, rem, unpicked, ...mSeeds(E, W, PF, H) };
   }
@@ -1473,6 +1492,7 @@ main:has(> .foldable) { gap: 22px; }
     const R = mRng(20261013), sd = E.M.sd, games = E.M.games, G = games.length;
     const gauss = () => { let u = 0; while (!u) u = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * R()); };
     const picks = games.map((g) => picksMap[mKey(g)] || null);
+    const scs = games.map((g) => (picksOverride ? null : MCH.sc[mKey(g)]) || {});
     const cnt = {}; E.tids.forEach((t) => { cnt[t] = { po: 0, div: 0, bye: 0, title: 0, final: 0 }; });
     const levN = games.map(() => [0, 0]), levP = games.map(() => [0, 0]);
     const fGames = games.filter((g) => g[1] === focusTid || g[2] === focusTid).length;
@@ -1482,10 +1502,18 @@ main:has(> .foldable) { gap: 22px; }
     for (let n = 0; n < N; n++) {
       const W = { ...E.W0 }, PF = { ...E.PF0 }, H = { ...E.H0 }; let fw = 0;
       for (let i = 0; i < G; i++) {
-        const [, h, a, ph] = games[i];
-        const homeWins = picks[i] ? picks[i] === 'h' : R() < ph;
-        let sh = E.byTid[h].mu + gauss() * sd, sa = E.byTid[a].mu + gauss() * sd;
-        if ((sh > sa) !== homeWins) { const x = sh; sh = sa; sa = x; }
+        const [, h, a, ph] = games[i], s = scs[i];
+        let homeWins, sh, sa;
+        if (s.h != null || s.a != null) {
+          const want = mScBoth(s) ? s.h > s.a : picks[i] ? picks[i] === 'h' : null;
+          for (let tr = 0; tr < 40; tr++) { sh = s.h != null ? s.h : E.byTid[h].mu + gauss() * sd; sa = s.a != null ? s.a : E.byTid[a].mu + gauss() * sd; if (want == null || (sh > sa) === want) break; }
+          if (want != null && (sh > sa) !== want && !(s.h != null && s.a != null)) { if (s.h != null) sa = want ? sh - 0.1 : sh + 0.1; else sh = want ? sa + 0.1 : sa - 0.1; }
+          homeWins = want != null ? want : sh > sa;
+        } else {
+          homeWins = picks[i] ? picks[i] === 'h' : R() < ph;
+          sh = E.byTid[h].mu + gauss() * sd; sa = E.byTid[a].mu + gauss() * sd;
+          if ((sh > sa) !== homeWins) { const x = sh; sh = sa; sa = x; }
+        }
         const w = homeWins ? h : a, l = homeWins ? a : h;
         W[w] += 1; PF[h] += sh; PF[a] += sa; H[w + '>' + l] = (H[w + '>' + l] || 0) + 1; res[i] = homeWins ? 1 : 0;
         if (w === focusTid) fw++;
@@ -1540,11 +1568,11 @@ main:has(> .foldable) { gap: 22px; }
       <div class="mx-ctl">
         <label class="mx-follow" for="mx-team"><span class="eyebrow">Following</span><select id="mx-team"></select></label>
         <div class="mx-fill" role="group" aria-label="Fill the games you haven't picked"><span class="eyebrow">Fill unpicked games</span><div class="row-actions">
-          <button class="btn ghost" type="button" data-fill="fav">Favorites win</button><button class="btn ghost" type="button" data-fill="sim">Simulate the rest</button><button class="btn ghost" type="button" data-fill="chaos">Chaos</button><button class="btn ghost" type="button" data-fill="out" id="mx-winsout">Wins out</button><button class="btn link" type="button" data-fill="clear">Clear all picks</button></div></div>
+          <button class="btn ghost" type="button" data-fill="fav">Favorites win</button><button class="btn ghost" type="button" data-fill="sim">Simulate the rest</button><button class="btn ghost" type="button" data-fill="chaos">Chaos</button><button class="btn ghost" type="button" data-fill="out" id="mx-winsout">Wins out</button><button class="btn ghost" type="button" data-fill="live" id="mx-live" hidden>Use live scores</button><button class="btn link" type="button" data-fill="clear">Clear all picks</button></div></div>
       </div></section>
       <div class="mx-grid">
         <section class="mx-left"><div class="mx-weekbar" id="mx-weeks" role="group" aria-label="Choose a week"></div><div id="mx-games" class="mx-games"></div><p class="note" id="mx-count"></p></section>
-        <aside class="mx-right"><div class="sheet tbl" id="mx-table"></div><p class="note">Order shows the seeding if the favorite wins every game you haven't picked. Ties use ESPN's rule for this league: ${LG.tiebreak === 'points' ? 'total points scored' : 'head-to-head when the tied teams have all played each other equally, otherwise points'}. ${M.pw ? `The last playoff spot goes to the highest scorer outside the top ${M.po - M.pw} records, so points count here: unpicked games add each team's average score. ` : ''}Badges mean it's certain given your picks.</p></aside>
+        <aside class="mx-right"><div class="sheet tbl" id="mx-table"></div><p class="note">Order shows the seeding if the favorite wins every game you haven't picked. Ties use ESPN's rule for this league: ${LG.tiebreak === 'points' ? 'total points scored' : 'head-to-head when the tied teams have all played each other equally, otherwise points'}. ${M.pw ? `The last playoff spot goes to the highest scorer outside the top ${M.po - M.pw} records, so points count here. Type a score under any game to set it exactly; scores you leave blank use each team's projected score (shown in the box). ` : ''}Badges mean it's certain given your picks.</p></aside>
       </div>
       <section id="mx-focus"></section>
       <section id="mx-bracket"></section>
@@ -1563,6 +1591,9 @@ main:has(> .foldable) { gap: 22px; }
     MCH.wk = sv && wks.includes(sv.wk) ? sv.wk : wks[0];
     MCH.bk = (sv && sv.bk) || {};
     MCH.auto = {}; ((sv && sv.auto) || []).forEach((k) => { if (MCH.picks[k]) MCH.auto[k] = 1; });
+    MCH.sc = {}; MCH.scAuto = {};
+    if (M.pw && sv && sv.y === M.y && sv.sc) Object.entries(sv.sc).forEach(([k, v]) => { if (!valid.has(k) || !v) return; const o = {}; ['h', 'a'].forEach((x) => { if (typeof v[x] === 'number' && isFinite(v[x])) o[x] = v[x]; }); if (o.h != null || o.a != null) MCH.sc[k] = o; });
+    ((sv && sv.scAuto) || []).forEach((k) => { if (MCH.sc[k]) MCH.scAuto[k] = 1; });
     MCH.base = mSim(MCH.E, 2500, MCH.E.byKey[MCH.focus].tid, {});
     const sel = $('mx-team');
     sel.innerHTML = [...M.teams].sort((a, b) => a.team.localeCompare(b.team)).map((t) => `<option value="${t.key}"${t.key === MCH.focus ? ' selected' : ''}>${esc(t.team)} (${esc(mgr(t.key).short)})</option>`).join('');
@@ -1574,7 +1605,18 @@ main:has(> .foldable) { gap: 22px; }
       const k = b.dataset.g, side = b.dataset.side;
       if (MCH.picks[k] === side) delete MCH.picks[k]; else MCH.picks[k] = side;
       delete MCH.auto[k];
+      if (MCH.sc[k] && (mScBoth(MCH.sc[k]) || MCH.scAuto[k])) { delete MCH.sc[k]; delete MCH.scAuto[k]; }
       mRender();
+    });
+    $('mx-games').addEventListener('change', (e) => {
+      const inp = e.target.closest('[data-sc]'); if (!inp) return;
+      const [k, side] = inp.dataset.sc.split('|'), raw = inp.value.trim(), v = raw === '' ? null : Math.round(parseFloat(raw) * 10) / 10;
+      const o = { ...(MCH.sc[k] || {}) };
+      if (v == null || !isFinite(v) || v < 0) delete o[side]; else o[side] = v;
+      delete MCH.scAuto[k];
+      if (o.h == null && o.a == null) delete MCH.sc[k]; else MCH.sc[k] = o;
+      if (mScBoth(o)) { MCH.picks[k] = o.h > o.a ? 'h' : 'a'; delete MCH.auto[k]; }
+      setTimeout(mRender, 0);
     });
     $('mx-focus').addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (!b) return; const [k, side] = b.dataset.pick.split('|'); MCH.picks[k] = side; delete MCH.auto[k]; mRender(); });
     $('mx-bracket').addEventListener('click', (e) => {
@@ -1587,7 +1629,20 @@ main:has(> .foldable) { gap: 22px; }
   function mFill(kind) {
     const E = MCH.E, games = E.M.games, ft = E.byKey[MCH.focus].tid;
     const R = mRng(Date.now() % 100000);
-    if (kind === 'clear') { MCH.picks = {}; MCH.auto = {}; MCH.bk = {}; mRender(); return; }
+    if (kind === 'clear') { MCH.picks = {}; MCH.auto = {}; MCH.bk = {}; MCH.sc = {}; MCH.scAuto = {}; mRender(); return; }
+    if (kind === 'live') {
+      if (!liveOk(LIVE)) return;
+      const v = liveView(), r1 = (x) => Math.round(x * 10) / 10;
+      v.games.forEach((lg) => {
+        if (lg.status === 'pre') return;
+        const mg = games.find((x) => x[0] === v.wk && ((x[1] === lg.h && x[2] === lg.a) || (x[1] === lg.a && x[2] === lg.h))); if (!mg) return;
+        const k = mKey(mg), fin = lg.status === 'final', hs = r1(fin ? lg.hs : lg.hp), as_ = r1(fin ? lg.as_ : lg.ap);
+        const o = mg[1] === lg.h ? { h: hs, a: as_ } : { h: as_, a: hs };
+        MCH.sc[k] = o; MCH.scAuto[k] = 1;
+        if (mScBoth(o)) { MCH.picks[k] = o.h > o.a ? 'h' : 'a'; if (fin) delete MCH.auto[k]; else MCH.auto[k] = 1; }
+      });
+      mRender(); return;
+    }
     if (kind !== 'out') { Object.keys(MCH.auto).forEach((k) => delete MCH.picks[k]); MCH.auto = {}; }
     games.forEach((g) => {
       const k = mKey(g), [, h, a, ph] = g;
@@ -1602,8 +1657,10 @@ main:has(> .foldable) { gap: 22px; }
   }
   function mRender() {
     const E = MCH.E, M = E.M, ft = E.byKey[MCH.focus].tid;
-    try { localStorage.setItem('bc-machine', JSON.stringify({ y: M.y, picks: MCH.picks, auto: Object.keys(MCH.auto || {}), focus: MCH.focus, wk: MCH.wk, bk: MCH.bk })); } catch (e) {}
+    try { localStorage.setItem('bc-machine', JSON.stringify({ y: M.y, picks: MCH.picks, auto: Object.keys(MCH.auto || {}), focus: MCH.focus, wk: MCH.wk, bk: MCH.bk, sc: MCH.sc, scAuto: Object.keys(MCH.scAuto || {}) })); } catch (e) {}
+    const af = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.sc : null;
     const R_ = mResolve(E), S = mSim(E, 2500, ft), cert = mCertain(E, R_), B = MCH.base;
+    mLiveBtn();
     const nPicked = Object.keys(MCH.picks).length;
     $('mx-winsout').textContent = `${mShort(E, ft)} wins out`;
     // weeks
@@ -1621,9 +1678,13 @@ main:has(> .foldable) { gap: 22px; }
       const btn = (tid, side, pr) => { const t = E.byTid[tid]; const on = p === side, off = p && !on; return `<button type="button" class="mx-t${on ? ' on' : ''}${on && MCH.auto[k] ? ' auto' : ''}${off ? ' off' : ''}${side === 'a' ? ' r' : ''}" data-g="${k}" data-side="${side}" aria-pressed="${on}" style="--mc:${COLORS[t.key]}"><span class="mx-n">${esc(mgr(t.key).short)}</span><span class="mx-s">${fmtW(R_.Wp[tid])}–${fmtW(R_.Lp[tid])} · ${Math.round(pr * 100)}%</span>${on ? '<span class="mx-ck" aria-hidden="true">✓</span>' : ''}</button>`; };
       const head = MCH.wk === 'all' && w !== lastW ? `<div class="mx-wh">Week ${w}</div>` : ''; lastW = w;
       const tag = big ? `<div class="mx-lev${mine ? ' mine' : ''}">${mine ? `★ Huge for ${esc(mShort(E, ft))}: playoffs ${pct(Math.max(L.pH, L.pA))} with a win, ${pct(Math.min(L.pH, L.pA))} with a loss` : `★ ${esc(mShort(E, ft))} roots for <b>${esc(mShort(E, rootH ? h : a))}</b>: worth ${Math.round(Math.abs(L.d) * 100)} points of playoff odds`}</div>` : '';
-      return `${head}<div class="mx-g${mine ? ' mine' : ''}">${btn(h, 'h', ph)}<span class="mx-vs">vs</span>${btn(a, 'a', 1 - ph)}${tag}</div>`;
+      const sc = MCH.sc[k] || {}, au = MCH.scAuto[k];
+      const box = (tid, side) => `<input type="number" inputmode="decimal" step="0.1" min="0" max="400" class="${side === 'a' ? 'r' : ''}${sc[side] != null ? ' set' : ''}${sc[side] != null && au ? ' auto' : ''}" data-sc="${k}|${side}" value="${sc[side] != null ? sc[side] : ''}" placeholder="${f1(E.byTid[tid].mu)}" aria-label="${esc(mShort(E, tid))} score, week ${w}">`;
+      const scRow = M.pw ? `<div class="mx-sc">${box(h, 'h')}<span class="mx-scl">pts</span>${box(a, 'a')}</div>` : '';
+      return `${head}<div class="mx-g${mine ? ' mine' : ''}">${btn(h, 'h', ph)}<span class="mx-vs">vs</span>${btn(a, 'a', 1 - ph)}${scRow}${tag}</div>`;
     }).join('');
-    $('mx-count').textContent = `${nPicked} of ${M.games.length} games picked. Tap a team to pick it; tap again to clear. Dashed picks came from a fill button. Percentages are each team's chance to win that game.`;
+    if (af) { const el = document.querySelector(`[data-sc="${af}"]`); if (el) { el.focus(); try { const n = el.value.length; el.setSelectionRange && el.type !== 'number' && el.setSelectionRange(n, n); } catch (e) {} } }
+    $('mx-count').textContent = `${nPicked} of ${M.games.length} games picked. Tap a team to pick it; tap again to clear. Dashed picks came from a fill button. Percentages are each team's chance to win that game.${M.pw ? ' Type both scores to settle a game by score; the higher one wins.' : ''}`;
     // standings table
     const rows = R_.order.map((tid, i) => {
       const t = E.byTid[tid], c = S.cnt[tid], b = B.cnt[tid], dpo = Math.round((c.po - b.po) * 100);
@@ -1654,7 +1715,7 @@ main:has(> .foldable) { gap: 22px; }
         <article class="sheet rec"><h3>Root for</h3>${roots.length ? `<ol class="mx-roots">${roots.map((l) => { const g = M.games[l.i], side = l.d > 0 ? 'h' : 'a', w = side === 'h' ? g[1] : g[2], lo = side === 'h' ? g[2] : g[1]; return `<li><span>Wk ${g[0]}: <b>${esc(mShort(E, w))}</b> over ${esc(mShort(E, lo))}</span><span class="num">+${Math.round(Math.abs(l.d) * 100)}</span><button class="btn link" type="button" data-pick="${mKey(g)}|${side}">Pick it</button></li>`; }).join('')}</ol>` : '<p class="ctx">No other unpicked game moves the needle much.</p>'}
           ${mineL.length ? `<h3 style="margin-top:6px">Biggest games of ${esc(mShort(E, ft))}'s own</h3><ol class="mx-roots">${mineL.map((l) => { const g = M.games[l.i], opp = g[1] === ft ? g[2] : g[1]; return `<li><span>Wk ${g[0]} vs ${esc(mShort(E, opp))}</span><span class="num">${pct(Math.max(l.pH, l.pA))} / ${pct(Math.min(l.pH, l.pA))}</span></li>`; }).join('')}</ol><p class="note">Playoff chance with a win / with a loss.</p>` : ''}
           <p class="note">Points are percentage points of ${esc(mShort(E, ft))}'s playoff odds that swing on each result.</p></article>
-      </div>`;
+      </div>${M.pw ? mRaceHtml(E, R_, ft) : ''}`;
     // bracket
     const sd_ = R_.seeds; const bk = MCH.bk;
     const valid = (slot, a, b) => { if (bk[slot] && bk[slot] !== a && bk[slot] !== b) bk[slot] = null; return bk[slot] || null; };
@@ -1691,11 +1752,36 @@ main:has(> .foldable) { gap: 22px; }
     $('mx-dock').innerHTML = `<span>${badge(E.byTid[ft].key)}</span><span><b>${esc(mShort(E, ft))}</b> · playoffs <b class="num">${pct(fc.po)}</b> ${dl(fc.po, fb.po).replace(' vs. no picks', '')}</span><span class="num">Seed ${R_.order.indexOf(ft) + 1}</span><a href="#mx-table" class="btn link" data-jump="1">Standings</a>`;
     const jump = document.querySelector('#mx-dock [data-jump]'); if (jump) jump.onclick = (e) => { e.preventDefault(); $('mx-table').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   }
+  function mLiveBtn() {
+    const b = document.getElementById('mx-live'); if (!b || !MCH.E) return;
+    const M = MCH.E.M, on = !!M.pw && liveOk(LIVE) && M.games.some((g) => g[0] === LIVE.wk) && LIVE.games.some((g) => g.status !== 'pre');
+    b.hidden = !on;
+  }
+  function mRaceHtml(E, R_, ft) {
+    const M = E.M, k = M.po - M.pw, top = R_.order.slice(0, k), rest = E.tids.filter((t) => !top.includes(t)).sort((a, b) => R_.PF[b] - R_.PF[a]);
+    const wc = rest.slice(0, M.pw), wk = Math.min(...M.games.map((g) => g[0]));
+    const thisWk = (tid) => { const g = M.games.find((x) => x[0] === wk && (x[1] === tid || x[2] === tid)); if (!g) return null; const sc = MCH.sc[mKey(g)] || {}, side = g[1] === tid ? 'h' : 'a'; return sc[side] != null ? { v: sc[side], typed: true } : { v: R_.PF[tid] - E.PF0[tid], typed: false }; };
+    const nm = (t) => esc(mShort(E, t)), me = nm(ft);
+    let msg;
+    if (top.includes(ft)) msg = `${me} finishes in the top ${k} by record with these picks, so points don't decide ${me}'s spot.`;
+    else {
+      const sg = (t) => E.PF0[t] - E.PF0[ft];
+      const vs = (t) => { const g = sg(t); return g >= 0 ? `outscore ${nm(t)} by more than <b class="num">${f1(g)}</b>` : `not lose more than <b class="num">${f1(-g)}</b> to ${nm(t)}`; };
+      if (wc.includes(ft)) { const nx = rest[M.pw]; msg = `${me} holds the points spot with these scores${nx ? `, ${f1(R_.PF[ft] - R_.PF[nx])} ahead of ${nm(nx)}` : ''}.${nx ? ` This week ${me} has to ${vs(nx)} to keep it.` : ''}`; }
+      else { const ahead = rest.slice(0, rest.indexOf(ft)).slice(-3).reverse(); msg = `To take the points spot this week, ${me} has to ${ahead.map(vs).join(', and ')}${ahead.length > 1 ? ' (all of them)' : ''}.`; }
+    }
+    const show = rest.slice(0, Math.max(4, rest.indexOf(ft) + 1));
+    const rows = show.map((t, i) => { const w = thisWk(t); return `<tr class="${i < M.pw ? 'wc' : ''}${t === ft ? ' me' : ''}"><td>${nm(t)}${i < M.pw ? ' <span class="chip">' + M.po + '</span>' : ''}</td><td class="r num">${fmtW(R_.Wp[t])}–${fmtW(R_.Lp[t])}</td><td class="r num">${f1(E.PF0[t])}</td><td class="r num">${w ? (w.typed ? f1(w.v) : `<span class="est">${f1(w.v)}</span>`) : '–'}</td><td class="r num"><b>${f1(R_.PF[t])}</b></td></tr>`; }).join('');
+    return `<article class="sheet rec mx-race"><h3>Points race for the last spot</h3><p class="ctx">${msg}</p>
+      <div class="tbl"><table><thead><tr><th>Outside the top ${k}</th><th class="r">W–L</th><th class="r">Season</th><th class="r">Wk ${wk}</th><th class="r">Total</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="note">Top ${k} by record are ${top.map(nm).join(', ')} with these picks (favorites win the games you haven't picked). Grey week scores are projections; type a score under a game to set it.</p></article>`;
+  }
   function mCopy(btn) {
     const E = MCH.E, R_ = mResolve(E), M = E.M;
     const lines = [`${LG.copyPrefix} ${M.y} playoff machine: my picks`];
     R_.seeds.forEach((tid, i) => lines.push(`${i + 1}. ${E.byTid[tid].team} (${mShort(E, tid)}) ${fmtW(R_.W[tid])}–${fmtW(M.reg - R_.W[tid])}`));
     if (MCH.bk.f) lines.push(`Champion: ${E.byTid[MCH.bk.f].team} (${mShort(E, MCH.bk.f)})`);
+    M.games.forEach((g) => { const sc = MCH.sc[mKey(g)]; if (mScBoth(sc)) lines.push(`Wk ${g[0]}: ${mShort(E, g[1])} ${f1(sc.h)}, ${mShort(E, g[2])} ${f1(sc.a)}`); });
     { const nA = Object.keys(MCH.auto).length, nH = Object.keys(MCH.picks).length - nA; lines.push(`${nH} of ${M.games.length} games picked by hand${nA ? `, ${nA} auto-filled` : ''}.`); }
     const text = lines.join('\n'), note = $('mx-copied');
     const done = () => { note.textContent = 'Copied. Paste it in the group chat.'; };
