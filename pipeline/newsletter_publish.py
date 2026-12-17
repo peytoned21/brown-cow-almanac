@@ -13,10 +13,17 @@ facts = json.loads(subprocess.run([sys.executable, os.path.join(ROOT, 'pipeline'
 problems = []
 
 # ---- shape
-for k, t in (('y', int), ('wk', int), ('title', str), ('dek', str), ('sections', list), ('groupme', str)):
+warns = []
+over = bool(facts.get('seasonOver'))
+for k, t in (('y', int), ('wk', int), ('title', str), ('dek', str), ('sections', list), ('groupme', str), ('subject', str), ('preheader', str)):
     if not isinstance(issue.get(k), t): problems.append(f'missing or wrong type: {k}')
+if not over:
+    if not (isinstance(issue.get('tiles'), list) and len(issue['tiles']) == 3 and all(isinstance(x, list) and len(x) == 2 and all(isinstance(v, str) for v in x) for x in issue['tiles'])):
+        problems.append('tiles: exactly three ["value", "LABEL"] pairs (strings)')
+    if not (isinstance(issue.get('bullets'), list) and len(issue['bullets']) == 3 and all(isinstance(b, str) for b in issue['bullets'])):
+        problems.append('bullets: exactly three strings')
 if not problems:
-    if not facts.get('seasonOver') and (issue['y'], issue['wk']) != (facts['season'], facts['week']):
+    if not over and (issue['y'], issue['wk']) != (facts['season'], facts['week']):
         problems.append(f"issue is for {issue['y']} week {issue['wk']}, but the data is {facts['season']} week {facts['week']}")
     if len(issue['title']) > 80: problems.append('title is over 80 characters')
     if len(issue['groupme']) > 700: problems.append('groupme teaser is over 700 characters')
@@ -26,6 +33,25 @@ if not problems:
             problems.append('each section needs "head" (text) and "body" (list of paragraphs)')
     words = sum(len(p.split()) for s in issue['sections'] for p in s.get('body', []))
     if words > 900: problems.append(f'{words} words; keep it under 900')
+    elif words > 800: warns.append(f'{words} words of sections; aim for 450–800')
+    sj = issue['subject'].strip()
+    if not 3 <= len(sj.split()) <= 8 or len(sj) >= 50: problems.append(f'subject must be 3–8 words and under 50 characters: "{sj}"')
+    if sj.lower() == issue['title'].strip().lower(): problems.append('subject must differ from the title')
+    if re.match(r'(the )?(brown cow gazette|sunday sheet)', sj, re.I): problems.append('no paper name in the subject')
+    if not issue['preheader'].startswith('Plus: ') or len(issue['preheader']) > 80: problems.append('preheader must start "Plus: " and stay under 80 characters')
+    for t in issue.get('tiles') or []:
+        if len(t[1]) > 16: problems.append(f'tile label over 16 characters: {t[1]}')
+    hb = issue.get('heartbreak')
+    if hb is not None and not (isinstance(hb, dict) and isinstance(hb.get('label'), str) and isinstance(hb.get('text'), str)):
+        problems.append('heartbreak needs "label" and "text"')
+    # charts: a pair of managers from one of this week's games, first name = whose win chance is drawn
+    pairs = [set(a['chartKey']) for a in (facts.get('thisWeek') or {}).get('gameArcs', [])]
+    charts = [x.get('chart') for x in issue['sections'] + ([hb] if isinstance(hb, dict) else []) if x.get('chart')]
+    if len(charts) > 2: problems.append('two charts per issue at most')
+    for c in charts:
+        g = c.get('game') if isinstance(c, dict) else None
+        if not (isinstance(g, list) and len(g) == 2 and set(g) in pairs):
+            problems.append(f'chart game {g} is not one of this week\'s games with a replay ({[sorted(p) for p in pairs]})')
 
 # ---- numbers: every figure of 10+ or with decimals must come from the fact sheet
 allowed = set()
@@ -45,13 +71,52 @@ for o in facts.get('playoffOdds', []):              # week-over-week change in p
         allowed.add(f"{abs(o['playoffOdds'] - o['playoffOddsLastWeek']) * 100:.0f}")
 for g in facts.get('nextWeek', []):
     allowed.add(f"{(1 - g['homeWinChance']) * 100:.0f}"); allowed.add(f"{g['playoffOddsSwing'] * 100:.0f}")
-text = ' '.join([issue.get('title', ''), issue.get('dek', ''), issue.get('groupme', '')] +
-                [p for s in issue.get('sections', []) for p in [s.get('head', '')] + s.get('body', [])])
+hbt = issue.get('heartbreak') if isinstance(issue.get('heartbreak'), dict) else {}
+parts = ([issue.get(k, '') for k in ('title', 'dek', 'groupme', 'subject', 'preheader', 'signoff')] + list(issue.get('bullets') or [])
+         + [str(v) for t in (issue.get('tiles') or []) for v in t] + [hbt.get('label', ''), hbt.get('text', '')]
+         + [p for s in issue.get('sections', []) for p in [s.get('head', '')] + s.get('body', []) + [(s.get('chart') or {}).get('caption', '')]]
+         + [(hbt.get('chart') or {}).get('caption', '')])
+parts = [p for p in parts if isinstance(p, str)]
+text = ' '.join(parts)
 for n in re.findall(r'(?<![\w.])\d[\d,]*(?:\.\d+)?', text):
     n = n.replace(',', '')
     if ('.' in n or float(n) >= 10) and n not in allowed and n.rstrip('0').rstrip('.') not in allowed and not (1990 <= float(n) <= 2100):
         problems.append(f'number not in the fact sheet: {n}')
 
+# ---- writing: dashes, stock phrases, machine tells, repeats from the last three issues
+if '\u2014' in text: problems.append('em dash: use a period, comma or parentheses')
+for m in re.finditer(r'.?\u2013.?', text):
+    if not re.fullmatch(r'\d\u2013\d', m.group(0)): problems.append(f'en dash outside a number range: "{m.group(0)}"')
+STOCK = ['statement win', 'when the dust settled', "anyone's game", 'buckle up', 'nail-biter', 'nailbiter', 'rollercoaster', 'roller coaster',
+         'down to the wire', 'game of inches', 'edge of your seat', 'heart-stopping', 'thrilling', 'stunning', 'wild ride', 'fate had other plans',
+         'cruel twist', 'the rest is history', 'masterclass', 'tale of two halves', 'on notice', 'smackdown', "it's worth noting", 'worth noting',
+         'needless to say', 'at the end of the day', 'dive into', 'testament to', 'when all was said and done']
+low = text.lower()
+for ph in STOCK:
+    if ph in low: problems.append(f'stock phrase: "{ph}"')
+if text.count('!') > 2: problems.append('more than two exclamation points')
+for m in re.finditer(r"\b(not|isn't|wasn't|aren't) (just |only |merely )?[\w' ]{1,30}?[,;] (but|it's|it was)\b", low):
+    warns.append(f'"not X but Y" shape: "{m.group(0)}"')
+if re.search(r'\b\w+, \w+,? and \w+\b', issue.get('title', '')): warns.append('headline reads like a group of three')
+sents = [x.strip() for x in re.split(r'(?<=[.?])\s+', ' '.join(p for s in issue.get('sections', []) for p in s.get('body', []))) if x.strip()]
+for a, b, c in zip(sents, sents[1:], sents[2:]):
+    if a.split()[:1] == b.split()[:1] == c.split()[:1]: warns.append(f'three sentences in a row open with "{a.split()[0]}"')
+idx_path = os.path.join(ROOT, CFG['site']['dir'], 'newsletter', 'index.json')
+past = [x for x in (json.load(open(idx_path)) if os.path.exists(idx_path) else []) if (x['y'], x['wk']) != (issue.get('y'), issue.get('wk'))][:3]
+def grams(t, n=7):
+    w = re.findall(r"[a-z0-9'%.]+", t.lower()); return {' '.join(w[i:i + n]) for i in range(len(w) - n + 1)}
+mine = grams(text)
+for x in past:
+    try: old = json.load(open(os.path.join(ROOT, CFG['site']['dir'], 'newsletter', x['file'])))
+    except (OSError, ValueError): continue
+    ot = ' '.join([old.get('title', ''), old.get('dek', ''), old.get('subject', ''), old.get('signoff', '')] + list(old.get('bullets') or [])
+                  + [p for s in old.get('sections', []) for p in s.get('body', [])] + [(old.get('heartbreak') or {}).get('text', '')])
+    for g in sorted(mine & grams(ot))[:3]:
+        if not re.fullmatch(r'[\d.% ]+', g): problems.append(f'repeats week {x["wk"]}: "{g}"')
+    if old.get('subject') and old['subject'].strip().lower() == str(issue.get('subject', '')).strip().lower(): problems.append(f'same subject as week {x["wk"]}')
+    if old.get('signoff') and old['signoff'] == issue.get('signoff'): problems.append(f'same signoff as week {x["wk"]}')
+
+for w in dict.fromkeys(warns): print('WARN: ' + w)
 if problems:
     print('Issue rejected:\n- ' + '\n- '.join(dict.fromkeys(problems))); sys.exit(1)
 if '--check' in sys.argv:
@@ -63,7 +128,7 @@ json.dump(issue, open(os.path.join(out, name), 'w'), indent=1, ensure_ascii=Fals
 ip = os.path.join(out, 'index.json')
 idx = json.load(open(ip)) if os.path.exists(ip) else []
 idx = [x for x in idx if (x['y'], x['wk']) != (issue['y'], issue['wk'])]
-idx.insert(0, dict(y=issue['y'], wk=issue['wk'], title=issue['title'], dek=issue['dek'], file=name))
+idx.insert(0, dict(y=issue['y'], wk=issue['wk'], title=issue['title'], dek=issue['dek'], subject=issue.get('subject'), file=name))
 idx.sort(key=lambda x: (-x['y'], -x['wk']))
 json.dump(idx, open(ip, 'w'), indent=1, ensure_ascii=False)
 print(f'Saved {os.path.relpath(os.path.join(out, name), ROOT)}\n\nGroupMe:\n{issue["groupme"]}')

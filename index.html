@@ -471,6 +471,23 @@ td.tm-cell .chip { margin-top: 3px; }
 .pp-sec h3 { font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .04em; font-size: 20px; margin: 22px 0 6px; color: var(--brass); }
 .pp-sec p { font-size: 17px; line-height: 1.62; margin: 0 0 12px; }
 .pp header + .pp-sec p:first-child::first-letter { font-family: var(--poster); float: left; font-size: 58px; line-height: .9; padding: 4px 8px 0 0; color: var(--brass); }
+.pp-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0 6px; }
+.pp-tiles div { background: var(--brass-soft); border-radius: 10px; padding: 10px 6px; text-align: center; display: grid; gap: 2px; }
+.pp-tiles b { font-family: var(--display); font-weight: 900; font-size: clamp(22px, 4vw, 30px); line-height: 1; color: var(--brass); }
+.pp-tiles span { font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.pp-bul { list-style: none; padding: 0; margin: 10px 0 4px; display: grid; gap: 8px; }
+.pp-bul li { padding-left: 18px; position: relative; font-size: 15.5px; line-height: 1.5; }
+.pp-bul li::before { content: '›'; position: absolute; left: 2px; color: var(--brass); font-weight: 800; }
+.pp-hb { margin: 18px 0 6px; padding: 14px 18px; border-left: 4px solid var(--brass); background: var(--brass-soft); border-radius: 0 10px 10px 0; }
+.pp-hb p { font-size: 16.5px; line-height: 1.6; margin: 6px 0 0; }
+.ppc { margin: 10px 0 14px; }
+.ppc svg { width: 100%; height: auto; display: block; }
+.ppc-note { font-family: var(--mono); font-size: 13px; font-weight: 700; fill: var(--brass); }
+.ppc-key { display: flex; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.ppc-key i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+.ppc figcaption { font-size: 13.5px; color: var(--muted); margin-top: 6px; }
+.ppc-go { margin-top: 8px; }
+.pp-sign { font-style: italic; font-size: 16.5px; margin: 18px 0 0; }
 .pp-foot { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 13px; text-align: center; }
 .pp-more { max-width: 760px; margin: 18px auto 0; display: grid; gap: 6px; }
 .pp-more a { color: var(--ink); text-decoration: none; padding: 8px 0; border-bottom: 1px solid var(--rule); }
@@ -1072,10 +1089,40 @@ main:has(> .foldable) { gap: 22px; }
     const el = $('paper-body'); if (!el) return;
     el.innerHTML = `<div class="crumbs"><a href="#seasons">Seasons</a><span>/</span><a href="#s-${y}">${y}</a><span>/</span><span>Week ${wk}</span>${shareBtn('#news-' + y + '-' + wk)}</div>
       <article class="sheet pp"><header><div class="pp-mast">${esc(LG.paper)}</div><div class="pp-meta">${y} · Week ${wk}</div><h2 class="pp-h">${esc(doc.title)}</h2><p class="pp-dek">${esc(doc.dek)}</p></header>
-      ${doc.sections.map((s_) => `<section class="pp-sec"><h3>${esc(s_.head)}</h3>${s_.body.map((p) => `<p>${mdLite(p)}</p>`).join('')}</section>`).join('')}
+      ${(doc.tiles || []).length ? `<div class="pp-tiles">${doc.tiles.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>` : ''}
+      ${(doc.bullets || []).length ? `<ul class="pp-bul">${doc.bullets.map((b) => `<li>${mdLite(b)}</li>`).join('')}</ul>` : ''}
+      ${doc.sections.map((s_, n) => `<section class="pp-sec"><h3>${esc(s_.head)}</h3>${s_.body.map((p) => `<p>${mdLite(p)}</p>`).join('')}${ppChart(y, wk, s_.chart)}</section>${n === 0 && doc.heartbreak ? `<aside class="pp-hb"><div class="eyebrow">Heartbreak of the week · ${esc(doc.heartbreak.label)}</div><p>${mdLite(doc.heartbreak.text)}</p>${ppChart(y, wk, doc.heartbreak.chart)}</aside>` : ''}`).join('')}
+      ${doc.signoff ? `<p class="pp-sign">${mdLite(doc.signoff)}</p>` : ''}
       <footer class="pp-foot">Written each Tuesday from the league's own numbers. Every figure comes from this site's data.</footer></article>
       ${others.length ? `<div class="pp-more"><span class="eyebrow">Back issues</span>${others.map((x) => `<a href="#news-${x.y}-${x.wk}"><b>${x.y} · Week ${x.wk}</b> ${esc(x.title)}</a>`).join('')}</div>` : ''}`;
     markMe();
+    for (const f of el.querySelectorAll('[data-ppc]')) {
+      const [a, b] = f.dataset.ppc.split(':'), src = await replayFor(y, wk, a, b);
+      if (src) f.querySelector('.ppc-svg').innerHTML = ppChartSvg(src, a);
+    }
+  }
+  // An issue's chart: the first manager's win chance through the week, from the replay; the button opens the replay itself.
+  function ppChart(y, wk, c) {
+    if (!c || !Array.isArray(c.game)) return '';
+    const key = (n) => (D.managers.find((m) => m.short === n) || {}).key, a = key(c.game[0]), b = key(c.game[1]);
+    if (!a || !b) return '';
+    return `<figure class="ppc" data-ppc="${a}:${b}"><div class="ppc-svg"></div>${c.caption ? `<figcaption>${esc(c.caption)}</figcaption>` : ''}<button class="btn ppc-go" data-replay="arc:${y}:${wk}:${a}:${b}">Watch the replay →</button></figure>`;
+  }
+  function ppChartSvg(src, follow) {
+    const pts = (src.hist || []).filter((x) => x[2] !== 'p'); if (pts.length < 2) return '';
+    const flip = follow !== src.hk, other = flip ? src.hk : src.ak, W = 600, H = 200, xs = [], ys = [];
+    let x = 0; pts.forEach((p, i) => { if (i) x += Math.min(p[0] - pts[i - 1][0], 45); xs.push(x); ys.push(flip ? 1 - p[1] : p[1]); });
+    const X = (v) => (v / Math.max(1, x)) * W, Y = (p) => 8 + (1 - p) * (H - 16);
+    const d = xs.map((v, i) => (i ? `H${X(v).toFixed(1)}V${Y(ys[i]).toFixed(1)}` : `M0,${Y(ys[0]).toFixed(1)}`)).join('');
+    const won = (flip ? src.as_ > src.hs : src.hs > src.as_), i = ys.reduce((k, v, j) => ((won ? v < ys[k] : v > ys[k]) ? j : k), 0);
+    const t = new Date(pts[i][0] * 60000), when = t.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }), id = 'ppc' + follow + other;
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(mgr(follow).short)}'s win chance: low point ${Math.round(ys[i] * 100)}%, ${when}">
+      <defs><clipPath id="${id}t"><rect width="${W}" height="${H / 2}"/></clipPath><clipPath id="${id}b"><rect y="${H / 2}" width="${W}" height="${H / 2}"/></clipPath></defs>
+      <path d="${d}V${H / 2}H0Z" fill="${COLORS[follow]}" opacity=".25" clip-path="url(#${id}t)"/><path d="${d}V${H / 2}H0Z" fill="${COLORS[other]}" opacity=".25" clip-path="url(#${id}b)"/>
+      <line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" class="wp-mid"/><path d="${d}" class="wp-line" style="stroke-width:2.2"/>
+      <circle cx="${X(xs[i]).toFixed(1)}" cy="${Y(ys[i]).toFixed(1)}" r="5" fill="var(--brass)" stroke="var(--sheet)" stroke-width="2"/>
+      <text x="${Math.min(W - 8, Math.max(8, X(xs[i]))).toFixed(1)}" y="${(Y(ys[i]) + (ys[i] < 0.5 ? -12 : 20)).toFixed(1)}" text-anchor="${X(xs[i]) < 90 ? 'start' : X(xs[i]) > W - 90 ? 'end' : 'middle'}" class="ppc-note">${Math.round(ys[i] * 100)}% · ${esc(when)}</text></svg>
+      <div class="ppc-key"><span><i style="background:${COLORS[follow]}"></i>${esc(mgr(follow).short)}'s win chance</span><span>${won ? 'Won' : 'Lost'} ${f1(flip ? src.as_ : src.hs)}–${f1(flip ? src.hs : src.as_)}</span></div>`;
   }
   // ------------------------------------------------------------- who are you / ticker
   const ME_STORE = 'almanac-me:' + LG.site;

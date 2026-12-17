@@ -1,48 +1,94 @@
 # The weekly newsletter
 
-Each Tuesday after the refresh, a scheduled Claude task writes one issue per league from that league's fact sheet, then publishes it to the site.
+Each Tuesday after the refresh, a scheduled Claude task writes one issue per league (The Brown Cow Gazette, The Sunday
+Sheet), publishes it to the site, and emails it. The bar and the voice are in `pipeline/NEWSLETTER_STYLE.md`: read it
+in full before writing, every week.
+
+```
+refresh ──▶ newsletter_facts.py ──▶ facts.json ──▶ (story hunt) stories.md ──▶ (Claude writes) issue.json
+        ──▶ newsletter_publish.py --check ──▶ editor ──▶ newsletter_email.py ──▶ final check ──▶ save + email + GroupMe
+```
 
 ## How an issue gets made
 
-1. `python3 pipeline/newsletter_facts.py leagues/<league>.json > /tmp/facts.json`. This is the only source. Read it all before writing.
-2. Write the issue as JSON (format below) to `/tmp/issue.json`.
-3. `python3 pipeline/newsletter_publish.py leagues/<league>.json /tmp/issue.json`. This checks the issue, and refuses it if a number doesn't appear in the fact sheet. It then saves the issue to `<league dir>/newsletter/` and updates that folder's index.
-4. Commit and push. For Brown Cow, dispatch the `post.yml` workflow with `league=brown-cow` and `kind=newsletter` to post it to GroupMe.
+1. **Facts.** `python3 pipeline/newsletter_facts.py leagues/<league>.json > /tmp/facts-<league>.json`. The only source.
+   Read all of it before writing.
+2. **Last issues.** Read the last three issues in `<league dir>/newsletter/` (index.json, newest first). This week's
+   storylines, jokes, headline shape and subject shape must not repeat them; a callback to one is welcome.
+3. **Story hunt** (`/tmp/stories-<league>.md`). Before writing a word, go through every game: `thisWeek.results`,
+   `thisWeek.gameArcs` (how close each loser came and when, how low each winner sank, how many times the lead changed,
+   the play that won it), `comebackOfTheWeek`, `biggestSwingPlays`, `recapLines`, then the standings, playoff and
+   title odds and how they moved (`playoffOddsLastWeek`), power ratings vs records, `luck`, `recordWatch`,
+   `seasonAwardsRace`, `historicPace`, `allTimeRivalries`, `nextWeek` and the last issues. Write at least 8 ranked
+   candidates, one line each with the managers, the numbers and why it's interesting. Then assign: the lead, the
+   heartbreak, a chart for the lead (and optionally one for the heartbreak), an angle for each other game, and three
+   bullets.
+4. **Write** `/tmp/issue-<league>.json` (format below) around the top story.
+5. **Check.** `python3 pipeline/newsletter_publish.py leagues/<league>.json /tmp/issue-<league>.json --check`. It refuses
+   numbers not in the fact sheet, banned phrases, dashes, a bad subject, missing fields, charts for games that
+   didn't happen, and phrases reused from the last three issues. Fix what it names (reword rather than invent
+   numbers); WARN lines must be checked and fixed or confirmed.
+6. **Editor.** A separate reviewer that didn't write the draft gets the editor's brief from NEWSLETTER_STYLE.md, the
+   draft, the fact sheet, stories.md and the last three issues. Apply its fixes, then check again.
+7. **Render.** `python3 pipeline/newsletter_email.py leagues/<league>.json /tmp/issue-<league>.json /tmp/email-<league>`
+   writes `email.html`, `plain.txt`, the chart images, `attachments.json` (subject, preheader, inline images) and
+   `preview.png` (phone width). Look at the preview and every chart.
+8. **Final check.** Another separate reviewer, pass/fail, with the final-check brief from NEWSLETTER_STYLE.md.
+9. **Save** with `newsletter_publish.py` (no `--check`), commit, push; then send the email and post to GroupMe as the
+   scheduled task says.
 
 ## Format
 
 ```json
 {
-  "y": 2026, "wk": 8,
-  "title": "Short, punchy headline (under 70 characters)",
+  "y": 2026, "wk": 14,
+  "subject": "Mack had it until 10:00",
+  "preheader": "Plus: Kevin scores 174.7 in a week that couldn't help him.",
+  "title": "Trey Wins by 0.4 From a 4% Hole and Takes the Last Seat",
   "dek": "One sentence under the headline that says what happened.",
+  "tiles": [["0.42", "TREY'S MARGIN"], ["4%", "HIS LOW POINT"], ["174.7", "KEVIN'S WEEK"]],
+  "bullets": ["three short lines, each one specific fact with a manager in it", "...", "..."],
   "sections": [
-    {"head": "The lead", "body": ["paragraph", "paragraph"]},
+    {"head": "The lead", "body": ["paragraph", "paragraph"],
+     "chart": {"game": ["Trey", "Mack"], "caption": "Trey's win chance through Sunday. He was at 4% at 8:52pm."}},
     {"head": "Around the league", "body": ["..."]},
-    {"head": "Power shifts", "body": ["..."]},
     {"head": "The playoff picture", "body": ["..."]},
-    {"head": "Game of the Week", "body": ["..."]},
-    {"head": "Award watch", "body": ["..."]}
+    {"head": "Power shifts", "body": ["..."]},
+    {"head": "Game of the Week", "body": ["..."]}
   ],
+  "heartbreak": {"label": "Mack, at 96% with two hours left", "text": "2–4 sentences: where they stood, the play that took it, who won.",
+                 "chart": {"game": ["Mack", "Trey"], "caption": "optional"}},
+  "signoff": "That's the week. Complaints go to the commissioner, who has his own lineup problems.",
   "groupme": "A teaser for the league chat, under 600 characters, ending on a hook. No link (one is added)."
 }
 ```
 
-Use 4–6 sections, with 1–3 short paragraphs each. Aim for 450–650 words in total. You may use `**bold**` for emphasis, at most once per paragraph.
+- **subject** 3–8 words, under 50 characters, different from the title. **preheader** starts "Plus: ", under 80.
+- **tiles**: exactly three `[value, LABEL]` pairs. Values are numbers from the fact sheet (a % is fine); labels are
+  short capitals (under 16 characters).
+- **bullets**: three, each under about 25 words, the week in one glance.
+- **sections**: 3–6, 1–3 short paragraphs each, 450–800 words in total. `**bold**` at most once per paragraph.
+- **chart** (optional, on a section or the heartbreak; two per issue at most): `game` names the two managers of one of
+  this week's games, the manager whose win chance the chart follows first. Charts come from the game-day replay.
+  The lead usually gets one. Captions are one plain sentence.
+- **heartbreak** (optional): whenever a loser in `gameArcs` topped about 70% and lost. Rotate who; don't reuse the
+  lead's main beat word for word.
+- **signoff**: one line, different every week.
+- The email adds THE RACE (playoff and title odds, from the fact sheet) and a link to the site on its own. The site
+  shows the same issue in its archive, with interactive charts and replay buttons.
 
 ## Voice
 
-- Write like the league's own columnist: dry, specific and affectionate, a little ruthless about bad lineup decisions. It should read like a smart friend who watched every game. It should not read like a press release, and it should not sound like an AI.
-- **Lead with the best story of the week, not the order of the games.** Good leads: an upset, a streak, a huge swing in someone's playoff odds, a rivalry result, a blowout or a heartbreaker.
-- Use managers' short names as the fact sheet gives them (Peyton, Chris & Miguel). Use team names now and then, for color.
-- Every claim comes from the fact sheet. Don't invent players' stats, quotes, injuries, trades or history. If the fact sheet doesn't say something, don't say it.
-- Numbers: scores to one decimal, odds as whole percents, records as 8–0. Only use numbers that appear in the fact sheet. You may convert a probability to a percent, and you may give the change in a team's playoff odds from last week.
-- When `thisWeek.comebackOfTheWeek` is there, it's usually the lead or close to it: the winner's lowest win chance, and when (from the game-day replay). `thisWeek.biggestSwingPlays` lists the single plays that moved a matchup most; name the player and the play as given ("Bijan Robinson's 57-yd TD run") and the swing in win chance as a whole percent. When `replayLink` is there, you may tell readers the replays are on the site.
-- `powerRatings` is the league's best guess at who is actually good, in points per week vs an average team. The interesting stories are where it disagrees with the record (a 9–0 team rated third, a 2–7 team rated fourth). Quote ratings to one decimal with a sign (+5.7).
-- Look ahead to next week: the Game of the Week, what's at stake in the playoff race, and an all-time series when it's lopsided or tied.
+The full guide is NEWSLETTER_STYLE.md. The short version:
+- Write like the league's own columnist: dry, specific and affectionate, a little ruthless about bad lineup decisions.
+- **Lead with the best story of the week, not the order of the games.**
+- Every claim comes from the fact sheet. Don't invent players' stats, quotes, injuries, trades or history.
+- Numbers: scores to one decimal, odds as whole percents, records as 8–0. You may convert a probability to a percent,
+  and give the change in a team's playoff odds from last week.
+- `powerRatings` disagreements with the record are stories. Quote ratings to one decimal with a sign (+5.7).
 - No emoji in the issue. One emoji at most in the GroupMe teaser.
-- Avoid clichés: "statement win", "when the dust settled", "it's anyone's game", "buckle up". Avoid stacked adjectives, and don't use rhetorical questions to open sections.
 
 ## Season over
 
-If the fact sheet says `seasonOver`, write a short champion's issue with a single section instead.
+If the fact sheet says `seasonOver`, write a short champion's issue: subject, preheader, title, dek, one section,
+no tiles or charts required.

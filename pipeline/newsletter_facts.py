@@ -38,7 +38,12 @@ nxt = [dict(home=who(g['hk']), homeTeam=g['ht'], homeRecord=g['hrec'], away=who(
             playoffOddsSwing=g['swing'], allTimeSeriesHomeFirst=g['h2h'],
             homeTopProjected=g.get('htop'), awayTopProjected=g.get('atop')) for g in pv.get('games', [])]
 # the replay of this week (pipeline/replay_archive.py): the comeback and the plays that swung games most
-comeback = None; swings = []
+comeback = None; swings = []; arcs = []
+import datetime
+from zoneinfo import ZoneInfo
+def when(minute):
+    d = datetime.datetime.fromtimestamp(minute * 60, ZoneInfo('America/New_York'))
+    return d.strftime('%a ') + d.strftime('%I:%M%p').lstrip('0').lower()
 rp_dir = os.path.join(ROOT, CFG['site']['dir'], 'replays')
 try:
     ri = next((x for x in json.load(open(os.path.join(rp_dir, 'index.json'))) if x['y'] == y and x['wk'] == wk), None)
@@ -50,6 +55,22 @@ if ri:
         comeback = dict(winner=who(c['winner']), loser=who(c['loser']), lowestWinChance=c['low'], when=c['when'])
     try:
         for g in json.load(open(os.path.join(rp_dir, ri['file'])))['games']:
+            # the shape of each game: how close the loser came, how low the winner sank, how often the lead flipped
+            live_ = [x for x in g.get('hist', []) if x[2] != 'p']
+            if len(live_) >= 2:
+                hw = g['win'] == g['hk']
+                wp = [(x[0], x[1] if hw else 1 - x[1]) for x in live_]      # winner's win chance over the game
+                lo = min(wp, key=lambda x: x[1]); hi = max(wp, key=lambda x: 1 - x[1])
+                flips = sum(1 for a_, b_ in zip(wp, wp[1:]) if (a_[1] - .5) * (b_[1] - .5) < 0)
+                mv = [m for m in g['moments'] if m[9]]
+                best = max(mv, key=lambda m: (m[8] if m[1] == 'h' else -m[8]) * (1 if hw else -1), default=None)
+                wk_, lk_ = (g['hk'], g['ak']) if hw else (g['ak'], g['hk'])
+                arcs.append(dict(winner=who(wk_), loser=who(lk_), winnerScore=g['hs'] if hw else g['as_'], loserScore=g['as_'] if hw else g['hs'],
+                                 winnerLowestWinChance=round(lo[1], 3), winnerLowestWhen=when(lo[0]),
+                                 loserHighestWinChance=round(1 - hi[1], 3), loserHighestWhen=when(hi[0]),
+                                 leadChanges=flips,
+                                 bestPlayForWinner=dict(player=best[5], play=best[9], points=best[6], winChanceSwing=round(abs(best[8]), 2), when=when(best[0])) if best and abs(best[8]) >= 0.05 else None,
+                                 chartKey=[who(g['hk']), who(g['ak'])]))
             for m in g['moments']:
                 mine = m[8] if m[1] == 'h' else -m[8]
                 if m[6] > 0 and mine >= 0.08 and m[9]:
@@ -62,6 +83,8 @@ facts = dict(
     playoffSpots=D['live']['machine']['po'] if D.get('live') else None,
     managers={who(k): dict(fullName=MK[k]['name'], team=rows[k]['team'] if k in rows else MK[k]['team'], titles=MK[k]['titles']) for k in rows},
     thisWeek=dict(results=games, recapLines=rec.get('lines', []), comebackOfTheWeek=comeback, biggestSwingPlays=swings,
+                  gameArcs=sorted(arcs, key=lambda a: -a['loserHighestWinChance']),
+                  gameArcsNote='From the game-day replay. loserHighestWinChance is the heartbreak (how close the loser came, and when); winnerLowestWinChance is the comeback. Times are Eastern.',
                   replayLink=f"{CFG['site']['url']}#s-{y}" if ri else None),
     standings=[dict(manager=who(r['key']), team=r['team'], w=r['w'], l=r['l'], pointsFor=r['pf']) for r in sorted(S['rows'], key=lambda r: (-r['w'], -r['pf']))],
     historicPace=[dict(manager=who(g['key']), record=f"{g['w']}–{g['l']}", allTimeRankIfItEndedNow=g['allRank'], outOfTeamSeasons=D['greatest']['n'],
