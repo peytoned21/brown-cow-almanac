@@ -71,10 +71,14 @@ def chart_png(game, follow, D, path, theme):
     ax.scatter([xs[i]], [ys[i]], s=46, color=theme, zorder=5, edgecolor=WHITE, linewidth=1.5)
     ax.annotate(note, (xs[i], ys[i]), xytext=(0, 12 if ys[i] < 50 else -20), textcoords='offset points',
                 ha='center' if 0.12 < xs[i] / max(xs[-1], 1) < .88 else ('left' if xs[i] / max(xs[-1], 1) <= .12 else 'right'),
-                fontsize=11, fontweight='bold', color=theme)
+                fontsize=11, fontweight='bold', color=theme, zorder=6,
+                bbox=dict(boxstyle='round,pad=0.3', fc=WHITE, ec=RULE, lw=.8))
     ax.set_ylim(0, 100); ax.set_xlim(0, xs[-1])
     ax.set_yticks([0, 50, 100]); ax.set_yticklabels(['0%', '50%', '100%'], color=SOFT, fontsize=10)
-    labels = [(p, l) for p, l in labels if p < xs[-1] * .93]
+    keep = []
+    for p_, l_ in labels:
+        if p_ < xs[-1] * .93 and (not keep or p_ - keep[-1][0] > xs[-1] * .09): keep.append((p_, l_))
+    labels = keep
     ax.set_xticks([p for p, _ in labels]); ax.set_xticklabels([l for _, l in labels], color=SOFT, fontsize=10, ha='left')
     for s in ax.spines.values(): s.set_visible(False)
     ax.tick_params(length=0)
