@@ -146,6 +146,9 @@ def playoffs():
                                              for r in D['recaps'].values() if r['po'] and r['y'] < y for g in r['games'] if {g[0], g[2]} == {kh, ka}], allTimeAWins=D['h2h'].get(kh, {}).get(ka, [0, 0, 0])[0], allTimeBWins=D['h2h'].get(kh, {}).get(ka, [0, 0, 0])[1],
                         **{f'{p}{k}': v for p, q in (('a', kh), ('b', ka)) for k, v in dict(PointsPerGame=round(rows[q]['pf'] / (rows[q]['w'] + rows[q]['l']), 1), TitleOdds=next((o['titleOdds'] for o in odds if o['manager'] == who(q)), None)).items()},
                         aTopProjected=stars[h], bTopProjected=stars[a]))
+    for m, (h, a) in zip(out, pairs):          # the same win chance the site shows
+        b = next((g for g in ((D['live'].get('bracket') or {}).get('games') or []) if {g['h'], g['a']} == {h, a}), None)
+        if b: m['aWinChance'] = b['hwin'] if b['h'] == h else round(1 - b['hwin'], 3); m['bWinChance'] = round(1 - m['aWinChance'], 3)
     last = st['reg'] + (2 if st['po'] == 4 else 3)
     return dict(week=mp, round='Final' if mp == last else 'Semifinals' if mp == last - 1 else 'Quarterfinals', matchups=out, bracketWarning=warning,
                 note='Projected = best possible lineup from ESPN projections. Win chance uses the same formula as the regular-season previews.')
