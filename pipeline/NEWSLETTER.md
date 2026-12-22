@@ -88,6 +88,28 @@ The full guide is NEWSLETTER_STYLE.md. The short version:
 - `powerRatings` disagreements with the record are stories. Quote ratings to one decimal with a sign (+5.7).
 - No emoji in the issue. One emoji at most in the GroupMe teaser.
 
+## Playoff weeks
+
+Once the regular season is over the fact sheet's `playoffs` has the round about to be played, and `nextWeek` is empty.
+Every Tuesday issue in the playoffs then also carries:
+
+- **The matchups** (a section, right after the lead): each game in `playoffs.matchups` with projections, win chances,
+  this season's meetings and the all-time series.
+- **Everyone else** (one short section): `otherGames` has the consolation games, what the teams on bye scored, and every
+  lineup with its bench. If the replay is missing, `gameArcs` is empty: tell the games from the lineups, without charts.
+- **The bench podium** (a section with a `table`): the top three of `benchTable`, the managers who left the most points
+  on the bench. Update it weekly; if nobody moved, one line will do.
+- **Best and worst draft picks**, from `draftPicks` (auction leagues only): once, in the first issue of the playoffs or
+  its preview, and again in the champion's issue. Not every week.
+
+If `playoffs.bracketWarning` is set, ESPN's bracket breaks the league's own playoff rule. Start the task's finish line
+with it so Peyton can fix it on ESPN, and leave it out of the issue.
+
+A section may carry `"table": {"cols": ["Manager", "Left"], "rows": [["1. Evan", "336.7"]]}` (strings only, four
+columns at most). `"edition": "preview"` makes an extra issue for the coming week (`wk` = the week about to be played,
+no charts); it saves as `<y>-w<wk>-preview.json`, is listed in
+`previews.json` (not `index.json`), and never replaces or counts as that week's recap.
+
 ## Season over
 
 If the fact sheet says `seasonOver`, write a short champion's issue: subject, preheader, title, dek, one section,

@@ -160,12 +160,25 @@ def team_side(side, sp, team_frac, box, scoring, players_out, slot_counts, scale
     return dict(pts=round(pts, 2), proj=round(proj, 1), var=round(var, 2), left=left, playing=playing, started=started)
 
 
+def live_week(D):
+    """The week being played: the next regular-season week, or the playoff round in data.json's bracket block."""
+    M = D['live']['machine']; B = D['live'].get('bracket')
+    return B['wk'] if B else M['played'] + 1
+
+
 def snapshot(cfg, D, wk_data, events, boxes, scoring, now, slot_counts=None):
-    M = D['live']['machine']; y = M['y']; wk = M['played'] + 1
-    if wk > M['reg']: return None
+    M = D['live']['machine']; y = M['y']; wk = live_week(D); B = D['live'].get('bracket')
+    if wk > M['reg'] and not B: return None
     sp = wk; h2h = cfg.get('seedTiebreak', 'h2h') != 'points'
     name = {t['tid']: t for t in M['teams']}
-    pre = {(g[1], g[2]): g[3] for g in M['games'] if g[0] == wk}
+    pre = {(g['h'], g['a']): g['hwin'] for g in B['games']} if B else {(g[1], g[2]): g[3] for g in M['games'] if g[0] == wk}
+    if B:   # playoffs: pair the teams as the bracket does (ESPN's own pairings can miss a league rule), leave the consolation games out
+        sides = {s_[k]['teamId']: s_[k] for s_ in wk_data.get('schedule') or [] if s_.get('matchupPeriodId') == wk for k in ('home', 'away') if s_.get(k)}
+        win = {frozenset((s_['home']['teamId'], s_['away']['teamId'])): s_[s_['winner'].lower()]['teamId'] for s_ in wk_data.get('schedule') or []
+               if s_.get('matchupPeriodId') == wk and s_.get('away') and s_.get('winner') in ('HOME', 'AWAY')}
+        wk_data = dict(schedule=[dict(matchupPeriodId=wk, home=sides[g['h']], away=sides[g['a']],
+                                      winner={g['h']: 'HOME', g['a']: 'AWAY'}.get(win.get(frozenset((g['h'], g['a'])))))
+                                 for g in B['games'] if g['h'] in sides and g['a'] in sides])
     team_frac = {}
     for ev in events.values():
         for t in ev['teams']: team_frac[t] = ev['frac']
@@ -204,7 +217,14 @@ def snapshot(cfg, D, wk_data, events, boxes, scoring, now, slot_counts=None):
         games.append(dict(h=h, a=a, hs=th['pts'], as_=ta['pts'], hp=th['proj'], ap=ta['proj'], hvar=th['var'], avar=ta['var'],
                           hwin=round(ph, 3), hwin0=round(p0, 3), hleft=th['left'] + th['playing'], aleft=ta['left'] + ta['playing'], status=status))
     if not games: return None
-    o_live = simulate(M, wk, fixed, h2h, seed=wk); o_pre = simulate(M, wk, base, h2h, seed=wk)
+    if B:
+        from bracket import title_odds
+        if len(games) != len(B['games']): return None
+        mu_ = {t['tid']: t['mu'] for t in M['teams']}
+        t1 = title_odds(B, [g['hwin'] for g in games], mu_, sd)[1]; t0 = title_odds(B, [g['hwin0'] for g in games], mu_, sd)[1]
+        o_live = {t: dict(po=1.0, title=round(p, 3), div=0, bye=0) for t, p in t1.items()}; o_pre = {t: dict(po=1.0, title=round(p, 3)) for t, p in t0.items()}
+    else:
+        o_live = simulate(M, wk, fixed, h2h, seed=wk); o_pre = simulate(M, wk, base, h2h, seed=wk)
     odds = [dict(tid=t, po=o_live[t]['po'], po0=o_pre[t]['po'], title=o_live[t]['title'], title0=o_pre[t]['title'],
                  div=o_live[t]['div'], bye=o_live[t]['bye']) for t in o_live]
     return dict(league=cfg['site']['slug'], y=y, wk=wk, updated=datetime.datetime.fromtimestamp(now, datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
@@ -329,7 +349,7 @@ def main():
     D = json.load(open(os.path.join(ROOT, cfg['site']['dir'], 'data.json')))
     if not D.get('live') or not D['live'].get('machine'):
         print(f"{cfg['name']}: no season in progress."); return
-    M = D['live']['machine']; wk = M['played'] + 1; y = M['y']; lid = cfg['espn']['leagueId']
+    M = D['live']['machine']; wk = live_week(D); y = M['y']; lid = cfg['espn']['leagueId']
     if opt('--from'):
         wk_data = json.load(open(opt('--from'))); events = {}; boxes = {}
         scoring = nflbox.scoring_from_settings([{'statId': 3, 'points': .04}, {'statId': 4, 'points': 4}, {'statId': 53, 'points': 1}])

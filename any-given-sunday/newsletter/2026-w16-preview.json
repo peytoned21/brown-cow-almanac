@@ -1,0 +1,166 @@
+{
+ "y": 2026,
+ "wk": 16,
+ "edition": "preview",
+ "subject": "Tony, you've seen this one before",
+ "preheader": "Plus: the bench podium, and Peyton's best and worst buys.",
+ "title": "Clark Has Beaten Tony Twice, and Tony Gets Him Again",
+ "dek": "The semifinals start Thursday. Both lower seeds went 2–0 against the team they're about to play.",
+ "tiles": [
+  [
+   "52%",
+   "TONY'S CHANCE"
+  ],
+  [
+   "63%",
+   "TYLER'S CHANCE"
+  ],
+  [
+   "336.7",
+   "EVAN'S BENCH"
+  ]
+ ],
+ "bullets": [
+  "Tony is the top seed and a 52% favorite over Clark, who beat him 129.4 to 64.8 in Week 11.",
+  "Tyler is a 63% favorite over Prithvi and leads the all-time series 15–5.",
+  "Peyton made the best buy of the draft for $1 and the worst one for $57."
+ ],
+ "sections": [
+  {
+   "head": "Tony vs. Clark",
+   "body": [
+    "In Week 11 Tony scored 64.8 points and Clark scored almost exactly double that, 129.4. In Week 2 Tony had 137.4 and Clark had 168.5. Tony's prize for finishing first is Clark.",
+    "ESPN projects **132.8 to 131.7**, so call it a coin flip with a slight lean to Tony. He starts early: C.J. Stroud and the Texans play Thursday night. Trevor Lawrence and Bijan Robinson are both listed as questionable, and they're two of his three best projections. Clark has Brock Purdy, Christian McCaffrey and nobody in his top four with an injury tag. All time it's Clark 12, Tony 9."
+   ]
+  },
+  {
+   "head": "Prithvi vs. Tyler",
+   "body": [
+    "Tyler won both meetings this year, 107.0 to 100.1 in Week 3 and 128.9 to 125.5 in Week 12. Prithvi is 5–15 against him all time. He is also coming off 175.4, the best score anyone has posted this season.",
+    "Jahmyr Gibbs has the biggest projection in either game at 24.3. Tyler's answer is depth, and it comes with homework. His best lineup is worth 136.4, but only if he starts Cam Ward, who was on his bench when we checked. (Keep that in mind for the next section.)"
+   ]
+  },
+  {
+   "head": "The bench podium",
+   "body": [
+    "Tony asked for this one: the most points left on the bench, comparing the lineup each manager started with the best one he could have."
+   ],
+   "table": {
+    "cols": [
+     "Manager",
+     "Left",
+     "Per week",
+     "Worst week"
+    ],
+    "rows": [
+     [
+      "**1. Evan**",
+      "336.7",
+      "22.4",
+      "60.7 (Wk 7)"
+     ],
+     [
+      "**2. Tyler**",
+      "239.4",
+      "16.0",
+      "59.1 (Wk 3)"
+     ],
+     [
+      "**3. Sagar**",
+      "225.5",
+      "15.0",
+      "36.5 (Wk 1)"
+     ]
+    ]
+   }
+  },
+  {
+   "head": "What it cost them",
+   "body": [
+    "Evan went 4–11, and his best lineup would have won five of those losses. Tyler took silver and is still playing. Greg just missed the podium but owns the worst single week, 62.0 in Week 14. Peyton left the fewest in the league at 139.8, and it got him seventh place. Tony's bench never cost him a game."
+   ]
+  },
+  {
+   "head": "Best draft picks",
+   "body": [
+    "Each price is compared with what the player turned out to be worth in this year's auction."
+   ],
+   "table": {
+    "cols": [
+     "Player",
+     "Paid",
+     "Worth"
+    ],
+    "rows": [
+     [
+      "**Chuba Hubbard** (Peyton)",
+      "$1",
+      "$57"
+     ],
+     [
+      "**Jordan Love** (Prithvi)",
+      "$4",
+      "$41"
+     ],
+     [
+      "**Bryce Young** (Evan)",
+      "$2",
+      "$39"
+     ],
+     [
+      "**C.J. Stroud** (Tony)",
+      "$3",
+      "$37"
+     ],
+     [
+      "**Christian Watson** (Sagar)",
+      "$7",
+      "$40"
+     ]
+    ]
+   }
+  },
+  {
+   "head": "Worst draft picks",
+   "body": [
+    "Greg paid $46 for Lamar Jackson and $39 for Jalen Hurts, and in hindsight they were $1 players. Across the whole draft, Tony got the most for his money and Greg the least."
+   ],
+   "table": {
+    "cols": [
+     "Player",
+     "Paid",
+     "Worth"
+    ],
+    "rows": [
+     [
+      "**Puka Nacua** (Peyton)",
+      "$57",
+      "$11"
+     ],
+     [
+      "**Lamar Jackson** (Greg)",
+      "$46",
+      "$1"
+     ],
+     [
+      "**Drake Maye** (Kyle)",
+      "$45",
+      "$5"
+     ],
+     [
+      "**De'Von Achane** (Evan)",
+      "$39",
+      "$1"
+     ],
+     [
+      "**Jalen Hurts** (Greg)",
+      "$39",
+      "$1"
+     ]
+    ]
+   }
+  }
+ ],
+ "signoff": "Set your lineups before Thursday night. Tyler, this means you.",
+ "groupme": "Semifinal preview: Clark has beaten Tony twice this year and gets him again. Plus the bench podium Tony asked for and the best and worst draft picks."
+}

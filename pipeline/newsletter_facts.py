@@ -14,6 +14,7 @@ if not cur:
     print(json.dumps({'league': CFG['name'], 'seasonOver': True, 'champion': next(r for r in D['seasons'][-1]['rows'] if r['rank'] == 1)}, indent=1))
     sys.exit()
 y, wk = cur['y'], cur['week']
+REG_WK = min(wk, D['live']['machine']['reg']) if D.get('live') else wk      # last regular-season week played
 who = lambda k: MK[k]['short']
 rec = D['recaps'].get(f'{y}-{wk}') or {}
 S = next(s for s in D['seasons'] if s['y'] == y)
@@ -32,6 +33,21 @@ for o in sorted(D.get('odds', []), key=lambda o: -o['po']):
     prev = next((x for x in reversed(h) if x[0] == wk - 1), None)
     odds.append(dict(manager=who(o['key']), team=o['team'], record=f"{o['w']}–{o['l']}", playoffOdds=o['po'], titleOdds=o['title'],
                      playoffOddsLastWeek=prev[1] if prev else None, status={'po': 'clinched a playoff spot', 'div': 'clinched the division', 'out': 'eliminated'}.get(o.get('status'))))
+if wk > REG_WK:
+    for o in odds: o.update(playoffOdds=1.0 if o['titleOdds'] > 0 else 0.0, playoffOddsLastWeek=None, status=None)
+# what everyone else did in a playoff week, and every lineup (the game-day replay may be missing)
+other_games = None
+if wk > REG_WK:
+    from lineup import optimal as _opt
+    raw_ = json.load(open(os.path.join(ROOT, CFG['site']['dir'], 'raw', f'{y}.json'))); k_ = {r['tid']: r['key'] for r in P}; Pn = raw_['players']
+    nm_ = lambda e: f"{Pn.get(str(e[0]), ['?'])[0]} {e[2]:g}"
+    lu = {who(k_[t]): dict(score=round(sum(e[2] for e in en if e[1] not in (20, 21)), 2), bestLineup=round(max(_opt(en, raw_['settings']['slots']), sum(e[2] for e in en if e[1] not in (20, 21))), 2),
+                           starters=[nm_(e) for e in sorted(en, key=lambda e: -e[2]) if e[1] not in (20, 21)], bench=[nm_(e) for e in sorted(en, key=lambda e: -e[2]) if e[1] in (20, 21)][:4])
+          for t, full, en in raw_['weeks'].get(str(wk), []) if t in k_}
+    con = [dict(home=who(k_[g[1]]), homeScore=g[2], away=who(k_[g[3]]), awayScore=g[4], bracket='winners consolation' if g[5].startswith('WINNERS') else "losers' ladder")
+           for g in raw_['games'] if g[0] == wk and g[5] != 'WINNERS_BRACKET' and g[1] and g[3]]
+    busy = {who(k_[t]) for g in raw_['games'] if g[0] == wk and g[3] for t in (g[1], g[3])}
+    other_games = dict(consolation=con, onBye=[m for m in lu if m not in busy], lineups=lu)
 pv = (D.get('live') or {}).get('preview') or {}
 nxt = [dict(home=who(g['hk']), homeTeam=g['ht'], homeRecord=g['hrec'], away=who(g['ak']), awayTeam=g['at'], awayRecord=g['arec'],
             homeProjected=g['hp'], awayProjected=g['ap'], homeWinChance=g['hwin'], gameOfTheWeek=bool(g.get('gotw')),
@@ -78,7 +94,66 @@ if ri:
     except (OSError, ValueError, KeyError):
         pass
     swings = sorted(swings, key=lambda x: -x['winChanceSwing'])[:4]
+# ---- the season so far: bench points and draft-day prices (for the playoff preview; see NEWSLETTER.md)
+W_ = D.get('wrapped', {}).get(str(y), {})
+benchTable = sorted([dict(manager=who(k), leftOnBench=c['bench']['left'], perWeek=round(c['bench']['left'] / c['weeks'], 1), worstWeek=c['bench']['wk'],
+                          worstWeekLeft=c['bench']['worst'], lossesBestLineupWouldHaveWon=c['bench']['cost'])
+                     for k, c in W_.items() if c.get('bench')], key=lambda b: -b['leftOnBench'])
+bought = [r for r in S.get('draft', []) if r.get('surp') is not None]
+def buy(r):
+    return dict(manager=who(r['key']), player=r['player'], pos=r['pos'], paid=r['bid'], worthInHindsight=r['fair'], surplus=r['surp'], points=round(r['pts'], 1), positionRank=r['posRank'])
+draftPicks = dict(best=[buy(r) for r in sorted(bought, key=lambda r: (-r['surp'], -r['pts']))[:5]],
+                  worst=[buy(r) for r in sorted(bought, key=lambda r: (r['surp'], r['pts']))[:5]],
+                  byManager=[dict(manager=who(t['key']), spent=t['spent'], worthInHindsight=t['fair'], surplus=t['surp'])
+                             for t in next((a['teams'] for a in (D.get('auction') or {}).get('years', []) if a['y'] == y), [])]) if bought else None
+
+# ---- the bracket: the round about to be played, with ESPN projections
+def playoffs():
+    from math import erf
+    from lineup import optimal
+    try: raw = json.load(open(os.path.join(ROOT, CFG['site']['dir'], 'raw', f'{y}.json')))
+    except (OSError, ValueError): return None
+    up = raw.get('upcoming') or {}; mp = up.get('mp'); st = raw['settings']
+    if not mp or mp <= st['reg'] or mp != wk + 1: return None
+    espn = [(g[1], g[3]) for g in raw['games'] if g[0] == mp and g[5] == 'WINNERS_BRACKET' and g[1] and g[3]]
+    if not espn: return None
+    tid = {r['key']: r['tid'] for r in P}; key = {t: k for k, t in tid.items()}
+    pairs, warning = espn, None
+    if CFG.get('pointsWildcard') and mp == st['reg'] + 1 and st['po'] == 4:
+        # ESPN fills the bracket by record; the league's last spot goes to the top scorer outside the top three
+        sd = sorted(S['rows'], key=lambda r: (-r['w'], -r['pf'])); top, rest = sd[:3], sd[3:]
+        seeds = [r['key'] for r in top] + [max(rest, key=lambda r: r['pf'])['key']]
+        pairs = [(tid[seeds[0]], tid[seeds[3]]), (tid[seeds[1]], tid[seeds[2]])]
+        a, b = {t for p in espn for t in p}, {t for p in pairs for t in p}
+        if a != b: warning = (f"ESPN's bracket has {', '.join(who(key[t]) for t in a - b)} where the league's points spot puts {', '.join(who(key[t]) for t in b - a)}. "
+                              'The commissioner has to change it on ESPN. Tell Peyton; do not print this in the issue.')
+    P_ = raw['players']; proj, stars = {}, {}
+    for t, ents in up['teams'].items():
+        ok = [e for e in ents if e[4] not in ('OUT', 'INJURY_RESERVE', 'SUSPENSION')]
+        proj[int(t)] = round(optimal([e[:4] for e in ok], st['slots']), 1)
+        stars[int(t)] = [dict(player=P_.get(str(e[0]), ['?'])[0], projected=e[2], status=e[4]) for e in sorted(ok, key=lambda e: -e[2])[:4]]
+    out = []
+    for h, a in pairs:
+        kh, ka = key[h], key[a]; met = []
+        for g in raw['games']:
+            if g[0] < mp and {g[1], g[3]} == {h, a}:
+                hw = g[2] > g[4]; met.append(dict(week=g[0], winner=who(key[g[1] if hw else g[3]]), score=f"{max(g[2], g[4]):.1f}–{min(g[2], g[4]):.1f}"))
+        out.append(dict(a=who(kh), b=who(ka), aRecord=f"{rows[kh]['w']}–{rows[kh]['l']}", bRecord=f"{rows[ka]['w']}–{rows[ka]['l']}",
+                        aProjected=proj[h], bProjected=proj[a], aWinChance=round(.5 * (1 + erf((proj[h] - proj[a]) / (2 * D['live']['sd']))), 3),
+                        bWinChance=round(.5 * (1 + erf((proj[a] - proj[h]) / (2 * D['live']['sd']))), 3),
+                        metThisSeason=met,
+                        pastPlayoffMeetings=[dict(season=r['y'], round=r['label'], winner=who(g[0] if g[1] > g[3] else g[2]), score=f"{max(g[1], g[3]):.1f}–{min(g[1], g[3]):.1f}")
+                                             for r in D['recaps'].values() if r['po'] and r['y'] < y for g in r['games'] if {g[0], g[2]} == {kh, ka}], allTimeAWins=D['h2h'].get(kh, {}).get(ka, [0, 0, 0])[0], allTimeBWins=D['h2h'].get(kh, {}).get(ka, [0, 0, 0])[1],
+                        **{f'{p}{k}': v for p, q in (('a', kh), ('b', ka)) for k, v in dict(PointsPerGame=round(rows[q]['pf'] / (rows[q]['w'] + rows[q]['l']), 1), TitleOdds=next((o['titleOdds'] for o in odds if o['manager'] == who(q)), None)).items()},
+                        aTopProjected=stars[h], bTopProjected=stars[a]))
+    last = st['reg'] + (2 if st['po'] == 4 else 3)
+    return dict(week=mp, round='Final' if mp == last else 'Semifinals' if mp == last - 1 else 'Quarterfinals', matchups=out, bracketWarning=warning,
+                note='Projected = best possible lineup from ESPN projections. Win chance uses the same formula as the regular-season previews.')
+
 facts = dict(
+    playoffs=playoffs(), benchTable=benchTable, draftPicks=draftPicks,
+    benchNote='Points between the lineup a manager started and the best lineup he could have started, added up over the season.',
+    draftNote="worthInHindsight reprices this year's auction in order of points above a replacement starter; surplus is that minus the price paid.",
     league=CFG['name'], season=y, week=wk, weeksInRegularSeason=D['live']['machine']['reg'] if D.get('live') else None,
     playoffSpots=D['live']['machine']['po'] if D.get('live') else None,
     managers={who(k): dict(fullName=MK[k]['name'], team=rows[k]['team'] if k in rows else MK[k]['team'], titles=MK[k]['titles']) for k in rows},
@@ -97,6 +172,10 @@ facts = dict(
                         allPlayPct=r['allplay'], last3Avg=r['form']) for r in P],
     luck=[dict(manager=who(x['key']), wins=x['w'], winsDeserved=x['exp'], luck=x['luck']) for x in (D.get('curLuck') or [])],
     playoffOdds=odds,
+    inPlayoffs=wk > REG_WK,
+    inPlayoffsNote='When true, playoffOdds lists title odds for teams still alive (playoffOdds 1 = alive, 0 = out). Standings, luck and ratings are regular-season numbers.',
+    otherGames=other_games,
+    otherGamesNote='Playoff weeks only: consolation games, byes and lineups. lineups has every team, its starters and its bench. bestLineup is the most the team could have scored.',
     nextWeek=nxt,
     recordWatch=[w['text'] for w in (D.get('watch') or [])],
     recordWatchNote='Records and milestones in reach right now. Each line is already a checked sentence; quote its numbers as they stand.',

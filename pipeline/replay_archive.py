@@ -31,7 +31,7 @@ def main():
         except Exception as e:
             print('No live snapshot to keep:', e); return
     cur = D['meta'].get('cur'); M = (D.get('live') or {}).get('machine')
-    if L.get('league') not in (None, cfg['site']['slug']) or not M or L.get('y') != M['y'] or L.get('wk', 99) > M['played']:
+    if L.get('league') not in (None, cfg['site']['slug']) or not M or L.get('y') != M['y'] or L.get('wk', 99) > D['meta']['cur']['week']:
         print(f"Live snapshot is week {L.get('wk')} of {L.get('y')}; nothing final to keep."); return
     y, wk = L['y'], L['wk']
     key = {t['tid']: t['key'] for t in M['teams']}

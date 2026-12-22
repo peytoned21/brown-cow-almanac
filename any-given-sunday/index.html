@@ -478,6 +478,38 @@ td.tm-cell .chip { margin-top: 3px; }
 .pp-bul { list-style: none; padding: 0; margin: 10px 0 4px; display: grid; gap: 8px; }
 .pp-bul li { padding-left: 18px; position: relative; font-size: 15.5px; line-height: 1.5; }
 .pp-bul li::before { content: '›'; position: absolute; left: 2px; color: var(--brass); font-weight: 800; }
+.pf-in { padding: 14px; display: grid; gap: 16px; }
+.pf-br { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.pf-c { display: flex; flex-direction: column; justify-content: space-around; gap: 10px; min-width: 0; }
+.pf-c h4 { font-family: var(--display); font-weight: 800; font-size: 16px; text-transform: uppercase; display: flex; justify-content: space-between; align-items: baseline; margin: 0; }
+.pf-c h4 span { font-family: var(--mono); font-weight: 400; font-size: 11px; color: var(--muted); }
+.pf-g { border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; margin-block: auto; }
+.pf-c.now .pf-g { border: 2px solid var(--brass); box-shadow: 0 0 0 3px var(--brass-soft); }
+.pf-t { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 7px; align-items: center; padding: 9px 10px; text-decoration: none; color: var(--ink); border-left: 4px solid var(--mc, var(--rule)); font-size: 14px; }
+.pf-t + .pf-t { border-top: 1px solid var(--rule); }
+.pf-t b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.pf-t.win b, .pf-t.fav b, .pf-t.fav .num { font-weight: 800; }
+.pf-t.lose { opacity: .5; } .pf-t.tbd b { color: var(--muted); font-weight: 500; font-size: 13px; }
+.pf-t.me, .pf-r.me { background: var(--brass-soft); }
+.pf-s { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.pf-race { display: grid; gap: 7px; border-top: 1px solid var(--rule); padding-top: 12px; }
+.pf-r { display: grid; grid-template-columns: minmax(96px, 150px) 1fr 3em; gap: 10px; align-items: center; font-size: 14px; border-radius: 4px; }
+.pf-r .num { text-align: right; font-weight: 700; }
+.pf-b { height: 14px; background: var(--sheet-2); border-radius: 4px; overflow: hidden; } .pf-b i { display: block; height: 100%; background: var(--mc); border-radius: 4px; }
+.pf-ms { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); margin-top: 12px; }
+.pf-m { padding: 16px; display: grid; gap: 12px; align-content: start; }
+.pf-hd { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; text-align: center; }
+.pf-hd > div { display: grid; justify-items: center; gap: 4px; } .pf-hd .mgr { font-family: var(--display); font-weight: 800; font-size: 21px; line-height: 1.05; text-transform: uppercase; }
+.pf-p { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; } .pf-p b { font-size: 20px; } .pf-p .pv-bar { height: 12px; }
+.pf-tape { width: 100%; border-collapse: collapse; } .pf-tape td { width: 30%; padding: 6px 4px; font-size: 15px; text-align: center; } .pf-tape th { border-bottom: 0; font-size: 12.5px; font-weight: 500; color: var(--muted); text-align: center; }
+.pf-tape tr + tr > * { border-top: 1px solid var(--rule); } .pf-tape .up { font-weight: 800; color: var(--turf); }
+.pf-st { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; font-size: 13px; align-items: center; } .pf-st ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; text-align: center; } .pf-st .k { font-size: 11px; color: var(--muted); max-width: 56px; text-align: center; } .pf-st em { font-style: normal; font-weight: 700; color: var(--loss); }
+.pf-met { text-align: center; margin: 0; }
+@media (max-width: 620px) { .pf-br { grid-template-columns: 1fr; gap: 14px; } .pf-c { gap: 8px; } }
+.pp-tb { width: 100%; border-collapse: collapse; margin: 4px 0 16px; font-size: 15px; }
+.pp-tb th { font-family: var(--mono); font-size: 11px; font-weight: 500; text-transform: uppercase; color: var(--muted); text-align: right; padding: 0 0 6px 10px; }
+.pp-tb td { border-top: 1px solid var(--rule); padding: 8px 0 8px 10px; text-align: right; vertical-align: top; }
+.pp-tb th:first-child, .pp-tb td:first-child { text-align: left; padding-left: 0; }
 .pp-hb { margin: 18px 0 6px; padding: 14px 18px; border-left: 4px solid var(--brass); background: var(--brass-soft); border-radius: 0 10px 10px 0; }
 .pp-hb p { font-size: 16.5px; line-height: 1.6; margin: 6px 0 0; }
 .ppc { margin: 10px 0 14px; }
@@ -1093,31 +1125,34 @@ main:has(> .foldable) { gap: 22px; }
 
   // ------------------------------------------------------------- the weekly paper
   let NEWS = [];
-  async function loadNews() { try { const r = await fetch('newsletter/index.json', { cache: 'no-cache' }); if (r.ok) NEWS = await r.json(); } catch (e) { NEWS = []; } }
+  async function loadNews() { try { const r = await fetch('newsletter/index.json', { cache: 'no-cache' }); if (r.ok) NEWS = await r.json(); } catch (e) { NEWS = []; }
+    try { const r = await fetch('newsletter/previews.json', { cache: 'no-cache' }); if (r.ok) NEWS = NEWS.concat(await r.json()).sort((a, b) => b.y - a.y || b.wk - a.wk || (a.edition ? 1 : 0) - (b.edition ? 1 : 0)); } catch (e) { /* no previews */ } }
+  const newsId = (i) => `news-${i.y}-${i.wk}${i.edition ? '-preview' : ''}`, newsWk = (i) => `Week ${i.wk}${i.edition ? ' preview' : ''}`;
+  const ppTable = (t) => t ? `<div style="overflow-x:auto"><table class="pp-tb"><thead><tr>${t.cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map((c) => `<td>${mdLite(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
   const mdLite = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   function paperTeaserHtml() {
     const i = NEWS[0]; if (!i || !D.meta.cur || i.y !== D.meta.cur.y) return '';
-    return `<section><div class="sec-head"><div class="eyebrow">${esc(LG.paper)} · Week ${i.wk}</div><h2>The paper</h2><a href="#news-${i.y}-${i.wk}" class="eyebrow">Read the issue →</a></div>
-      <a class="sheet paper-teaser" href="#news-${i.y}-${i.wk}"><span class="pp-mast">${esc(LG.paper)}</span><b class="pp-title">${esc(i.title)}</b><span class="pp-dek">${esc(i.dek)}</span><span class="pp-go">Read the full issue →</span></a></section>`;
+    return `<section><div class="sec-head"><div class="eyebrow">${esc(LG.paper)} · ${newsWk(i)}</div><h2>The paper</h2><a href="#${newsId(i)}" class="eyebrow">Read the issue →</a></div>
+      <a class="sheet paper-teaser" href="#${newsId(i)}"><span class="pp-mast">${esc(LG.paper)}</span><b class="pp-title">${esc(i.title)}</b><span class="pp-dek">${esc(i.dek)}</span><span class="pp-go">Read the full issue →</span></a></section>`;
   }
-  function newsView(y, wk) {
-    const i = NEWS.find((x) => x.y === y && x.wk === wk);
+  function newsView(y, wk, ed) {
+    const i = NEWS.find((x) => x.y === y && x.wk === wk && !!x.edition === !!ed);
     if (!i) return notFound();
-    return `<section class="paper" id="paper-body"><div class="crumbs"><a href="#seasons">Seasons</a><span>/</span><a href="#s-${y}">${y}</a><span>/</span><span>Week ${wk}</span></div><div class="loading">Loading the issue…</div></section>`;
+    return `<section class="paper" id="paper-body"><div class="crumbs"><a href="#seasons">Seasons</a><span>/</span><a href="#s-${y}">${y}</a><span>/</span><span>${newsWk(i)}</span></div><div class="loading">Loading the issue…</div></section>`;
   };
-  async function newsAfter(y, wk) {
-    const i = NEWS.find((x) => x.y === y && x.wk === wk); if (!i) return;
+  async function newsAfter(y, wk, ed) {
+    const i = NEWS.find((x) => x.y === y && x.wk === wk && !!x.edition === !!ed); if (!i) return;
     let doc; try { doc = await (await fetch('newsletter/' + i.file, { cache: 'no-cache' })).json(); } catch (e) { return; }
     const others = NEWS.filter((x) => x !== i).slice(0, 8);
     const el = $('paper-body'); if (!el) return;
-    el.innerHTML = `<div class="crumbs"><a href="#seasons">Seasons</a><span>/</span><a href="#s-${y}">${y}</a><span>/</span><span>Week ${wk}</span>${shareBtn('#news-' + y + '-' + wk)}</div>
-      <article class="sheet pp"><header><div class="pp-mast">${esc(LG.paper)}</div><div class="pp-meta">${y} · Week ${wk}</div><h2 class="pp-h">${esc(doc.title)}</h2><p class="pp-dek">${esc(doc.dek)}</p></header>
+    el.innerHTML = `<div class="crumbs"><a href="#seasons">Seasons</a><span>/</span><a href="#s-${y}">${y}</a><span>/</span><span>${newsWk(i)}</span>${shareBtn('#' + newsId(i))}</div>
+      <article class="sheet pp"><header><div class="pp-mast">${esc(LG.paper)}</div><div class="pp-meta">${y} · ${newsWk(i)}</div><h2 class="pp-h">${esc(doc.title)}</h2><p class="pp-dek">${esc(doc.dek)}</p></header>
       ${(doc.tiles || []).length ? `<div class="pp-tiles">${doc.tiles.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>` : ''}
       ${(doc.bullets || []).length ? `<ul class="pp-bul">${doc.bullets.map((b) => `<li>${mdLite(b)}</li>`).join('')}</ul>` : ''}
-      ${doc.sections.map((s_, n) => `<section class="pp-sec"><h3>${esc(s_.head)}</h3>${s_.body.map((p) => `<p>${mdLite(p)}</p>`).join('')}${ppChart(y, wk, s_.chart)}</section>${n === 0 && doc.heartbreak ? `<aside class="pp-hb"><div class="eyebrow">Heartbreak of the week · ${esc(doc.heartbreak.label)}</div><p>${mdLite(doc.heartbreak.text)}</p>${ppChart(y, wk, doc.heartbreak.chart)}</aside>` : ''}`).join('')}
+      ${doc.sections.map((s_, n) => `<section class="pp-sec"><h3>${esc(s_.head)}</h3>${s_.body.map((p) => `<p>${mdLite(p)}</p>`).join('')}${ppTable(s_.table)}${ppChart(y, wk, s_.chart)}</section>${n === 0 && doc.heartbreak ? `<aside class="pp-hb"><div class="eyebrow">Heartbreak of the week · ${esc(doc.heartbreak.label)}</div><p>${mdLite(doc.heartbreak.text)}</p>${ppChart(y, wk, doc.heartbreak.chart)}</aside>` : ''}`).join('')}
       ${doc.signoff ? `<p class="pp-sign">${mdLite(doc.signoff)}</p>` : ''}
-      <footer class="pp-foot">Written each Tuesday from the league's own numbers. Every figure comes from this site's data.</footer></article>
-      ${others.length ? `<div class="pp-more"><span class="eyebrow">Back issues</span>${others.map((x) => `<a href="#news-${x.y}-${x.wk}"><b>${x.y} · Week ${x.wk}</b> ${esc(x.title)}</a>`).join('')}</div>` : ''}`;
+      <footer class="pp-foot">Written from the league's own numbers. Every figure comes from this site's data.</footer></article>
+      ${others.length ? `<div class="pp-more"><span class="eyebrow">Back issues</span>${others.map((x) => `<a href="#${newsId(x)}"><b>${x.y} · ${newsWk(x)}</b> ${esc(x.title)}</a>`).join('')}</div>` : ''}`;
     markMe();
     for (const f of el.querySelectorAll('[data-ppc]')) {
       const [a, b] = f.dataset.ppc.split(':'), src = await replayFor(y, wk, a, b);
@@ -1222,12 +1257,51 @@ main:has(> .foldable) { gap: 22px; }
       <div class="pp-bub"><span class="k">${label}</span><div class="pp-chase">${chase}</div></div>
       <p class="note">${how}Every game counts as its ${src.mode === 'pre' ? 'projected score' : 'projected final, or its final score once it ends'}, and the higher one wins. Percentages are playoff odds${src.mode === 'live' ? ' from the live simulation' : ''}${B ? '; arrows show the change since kickoff' : ''}.</p></div></section>`;
   }
+  // ------------------------------------------------------------- the playoffs: bracket, odds and a tale of the tape per game
+  const beatP = (mu, sd, a, b) => 0.5 * (1 + erf((mu[a] - mu[b]) / (2 * sd)));
+  function bracketTitle(B, ps) {          // same math as pipeline/bracket.py
+    const mu = {}; D.live.machine.teams.forEach((t) => { mu[t.tid] = t.mu; }); const sd = D.live.machine.sd;
+    const won = B.games.map((g, i) => ({ [g.h]: ps[i], [g.a]: 1 - ps[i] }));
+    const meet = (x, y) => { const o = {}; Object.keys(x).forEach((a) => Object.keys(y).forEach((b) => { const w = beatP(mu, sd, a, b); o[a] = (o[a] || 0) + x[a] * y[b] * w; o[b] = (o[b] || 0) + x[a] * y[b] * (1 - w); })); return o; };
+    if (B.round === 'Final') return won[0];
+    const s = B.round === 'Semifinals' ? won : B.byes.map((b) => meet({ [b.tid]: 1 }, won[b.plays]));
+    return meet(s[0], s[1]);
+  }
+  function playoffsHtml() {
+    const B = D.live && D.live.bracket; if (!B) return '';
+    const T = {}; D.live.machine.teams.forEach((t) => { T[t.tid] = t; });
+    const LV = liveOk(LIVE) && LIVE.wk === B.wk ? liveView() : null;
+    const lg = (g) => LV && LV.games.find((x) => x.h === g.h && x.a === g.a), ps = B.games.map((g) => { const l = lg(g); return l ? l.hwin : g.hwin; });
+    const ti = bracketTitle(B, ps), nm = (t) => esc(MK[T[t].key].short), meT = meTid();
+    const team = (t, right, cls) => `<a class="pf-t ${cls || ''}${t === meT ? ' me' : ''}" href="#m-${T[t].key}" style="--mc:${COLORS[T[t].key]}"><span class="pf-s">${B.seeds[t] || ''}</span><b>${nm(t)}</b><span class="num">${right}</span></a>`;
+    const box = (a, b) => `<div class="pf-g">${a}${b}</div>`, tbd = (x) => `<div class="pf-t tbd"><span class="pf-s"></span><b>${x}</b><span></span></div>`;
+    const weeks = [...new Set(B.past.map((g) => g[0]))], names = { 1: ['Final'], 2: ['Semifinals', 'Final'], 3: ['Quarterfinals', 'Semifinals', 'Final'] }[D.live.machine.po === 6 ? 3 : 2];
+    const cols = weeks.map((w, i) => { const gs = B.past.filter((g) => g[0] === w).sort((x, y) => { const at = (g) => B.games.findIndex((q) => [q.h, q.a].some((t) => t === g[1] || t === g[3])); return at(x) - at(y); });
+      return `<div class="pf-c"><h4>${names[i]} <span>Wk ${w}</span></h4>${gs.map((g) => { const hw = g[2] > g[4], A = team(g[1], f1(g[2]), hw ? 'win' : 'lose'), Z = team(g[3], f1(g[4]), hw ? 'lose' : 'win'); return box(hw ? A : Z, hw ? Z : A); }).join('')}</div>`; });
+    cols.push(`<div class="pf-c now"><h4>${B.round} <span>Wk ${B.wk}</span></h4>${B.games.map((g, i) => { const l = lg(g), on = l && l.status !== 'pre'; const r = (t, p, s) => (on ? f1(s) : pct(p)); return box(team(g.h, r(g.h, ps[i], on && l.hs), ps[i] >= 0.5 ? 'fav' : ''), team(g.a, r(g.a, 1 - Math.round(ps[i] * 100) / 100, on && l.as_), ps[i] < 0.5 ? 'fav' : '')); }).join('')}</div>`);
+    for (let i = weeks.length + 1; i < names.length; i++) cols.push(`<div class="pf-c next"><h4>${names[i]} <span>Wk ${B.wk + i - weeks.length}</span></h4>${Array.from({ length: names[i] === 'Final' ? 1 : 2 }, (_, j) => { const two = names[i] === 'Final' && B.round === 'Semifinals', w = (k) => (two ? tbd(`${nm(B.games[k].h)} or ${nm(B.games[k].a)}`) : tbd('To be decided')); return two ? box(w(0), w(1)) : B.byes[j] && names[i] === 'Semifinals' ? box(team(B.byes[j].tid, 'bye'), tbd(`${nm(B.games[B.byes[j].plays].h)} or ${nm(B.games[B.byes[j].plays].a)}`)) : box(tbd('To be decided'), tbd('To be decided')); }).join('')}</div>`);
+    const alive = Object.keys(ti).map(Number).sort((a, b) => ti[b] - ti[a]), mx = Math.max(...alive.map((t) => ti[t]));
+    const race = `<div class="pf-race"><span class="eyebrow">Who wins the title${LV && LV.started ? ' · live' : ''}</span>${alive.map((t) => `<div class="pf-r${t === meT ? ' me' : ''}" style="--mc:${COLORS[T[t].key]}"><b>${nm(t)}</b><span class="pf-b"><i style="width:${Math.max(3, Math.round((ti[t] / mx) * 100))}%"></i></span><span class="num" data-anim="pf-${t}" data-v="${ti[t]}" data-fmt="pct">${pct(ti[t])}</span></div>`).join('')}</div>`;
+    const tape = (g, i) => { const H = g.H, A = g.A, p = ps[i];
+      const rw = (lab, x, y, fmt, hi) => { const a = fmt(x), b = fmt(y); return `<tr><td class="num${hi !== 0 && x > y ? ' up' : ''}">${a}</td><th>${lab}</th><td class="num${hi !== 0 && y > x ? ' up' : ''}">${b}</td></tr>`; };
+      const stars = (S) => S.top.map((x) => `<li>${esc(x[0])}${x[3] ? ` <em>${x[3] === 'DOUBTFUL' ? 'D' : 'Q'}</em>` : ''} <span class="num">${f1(x[2])}</span></li>`).join('');
+      const met = g.met.map((m) => `Wk ${m[0]}: ${nm(m[1] > m[2] ? g.h : g.a)} ${f1(Math.max(m[1], m[2]))}–${f1(Math.min(m[1], m[2]))}`).join(' · ');
+      return `<article class="sheet pf-m"><div class="pf-hd"><div style="--mc:${COLORS[H.key]}">${badge(H.key)}<a class="mgr" href="#m-${H.key}">${esc(MK[H.key].short)}</a><span class="sub">${esc(H.team)}</span></div><span class="pv-vs">vs</span><div style="--mc:${COLORS[A.key]}">${badge(A.key)}<a class="mgr" href="#m-${A.key}">${esc(MK[A.key].short)}</a><span class="sub">${esc(A.team)}</span></div></div>
+        <div class="pf-p"><b class="num">${pct(p)}</b><span class="pv-bar"><i style="width:${Math.round(p * 100)}%;background:${COLORS[H.key]}"></i><i style="width:${100 - Math.round(p * 100)}%;background:${COLORS[A.key]}"></i></span><b class="num">${pct(1 - Math.round(p * 100) / 100)}</b></div>
+        <table class="pf-tape"><tbody>${rw('Projected', g.hp, g.ap, f1)}${rw('Seed', H.seed, A.seed, (x) => 'No. ' + x, 0)}<tr><td class="num">${H.rec}</td><th>Record</th><td class="num">${A.rec}</td></tr>${rw('Points a game', H.ppg, A.ppg, f1)}${rw('Last 3 games', H.form, A.form, f1)}${rw('Best week', H.hi, A.hi, f1)}${rw('Power rating', H.rating, A.rating, sgn)}${rw('All-time series', g.h2h[0], g.h2h[1], String)}${rw('Title odds if they win', g.hIf, g.aIf, pct)}</tbody></table>
+        <div class="pf-st"><ul>${stars(H)}</ul><span class="k">Top projected</span><ul>${stars(A)}</ul></div>${met ? `<p class="sub pf-met">This season · ${met}</p>` : ''}</article>`; };
+    return `<section id="playoffs" class="pf"><div class="sec-head"><div class="eyebrow">${D.meta.cur.y} playoffs · Week ${B.wk}</div><h2>${B.round === 'Final' ? 'The final' : `The ${B.round.toLowerCase()}`}</h2></div>
+      <div class="sheet pf-in"><div class="pf-br" style="--n:${names.length}">${cols.join('')}</div>${race}</div>
+      <div class="pf-ms">${B.games.map(tape).join('')}</div>
+      <p class="note">Projected is the best lineup each team can set from ESPN's projections. Win chances treat each team's score as uncertain by about ${Math.round(D.live.sd || 25)} points either way. The final is played out from the power ratings.</p></section>`;
+  }
   function yourWeekHtml() {
     if (!meValid() || !D.meta.cur || !D.live || !D.live.machine) return '';
     const M = D.live.machine, me = M.teams.find((t) => t.key === ME); if (!me) return '';
     const O = (D.odds || []).find((o) => o.key === ME) || {}, P = D.power.length ? D.power[D.power.length - 1].rows.find((r) => r.key === ME) : null;
     let g = null, live = false;
     if (liveOk(LIVE)) { const v = liveView(); g = v.games.find((x) => x.h === me.tid || x.a === me.tid); live = !!g && g.status !== 'pre'; }
+    if (!g && D.live.bracket) g = D.live.bracket.games.find((x) => x.h === me.tid || x.a === me.tid);
     if (!g && D.live.preview) g = D.live.preview.games.find((x) => x.h === me.tid || x.a === me.tid);
     let mu = '';
     if (g) {
@@ -1308,10 +1382,10 @@ main:has(> .foldable) { gap: 22px; }
       return `<article class="sheet lv ${g.status}${pv && pv.gotw ? ' gotw' : ''}"><div class="lv-top">${chip(g.status)}${pv && pv.gotw ? '<span class="lv-chip gw">Game of the Week</span>' : ''}${Math.abs(moved) >= 5 ? `<span class="sub">${esc(mgr(T[moved > 0 ? g.h : g.a].key).short)} up ${Math.abs(moved)} points ${pre ? 'since Tuesday' : 'this week'}</span>` : ''}${liveHasReplay(LIVE.games.find((x) => x.h === g.h && x.a === g.a) || g) ? `<button type="button" class="rp-btn" data-replay="live:${g.h}-${g.a}">Replay</button>` : ''}</div>
         ${row(g.h, g.hs, g.hp, g.hleft, g.hwin, g.status === 'final' ? g.hs > g.as_ : fav === g.h, g.hvar, pre)}${row(g.a, g.as_, g.ap, g.aleft, 1 - g.hwin, g.status === 'final' ? g.as_ > g.hs : fav === g.a, g.avar, pre)}
         ${storyLine(g, T)}${stakes}${marginCurve(g, hk, ak)}${wpChart(g, hk, ak)}</article>`; };
-    const od = [...L.odds].map((o) => ({ ...o, d: o.po - o.po0, k: T[o.tid].key })).sort((x, y) => Math.abs(y.d) - Math.abs(x.d) || y.po - x.po);
+    const inPO = !!D.live.bracket, od = [...L.odds].map((o) => ({ ...o, d: inPO ? o.title - o.title0 : o.po - o.po0, k: T[o.tid].key })).sort((x, y) => Math.abs(y.d) - Math.abs(x.d) || y.po - x.po);
     const odShow = full === false ? od.filter((o) => Math.abs(o.d) >= 0.01).slice(0, 5) : od;
     const delta = (d) => { const v = Math.round(d * 100); return v === 0 ? '<span class="muted">—</span>' : `<span class="${v > 0 ? 'pos' : 'neg'}">${v > 0 ? '▲' : '▼'}${Math.abs(v)}</span>`; };
-    const tbl = odShow.length ? `<div class="sheet tbl"><table><caption>Playoff odds right now <span class="muted">· if every game finished the way it's trending</span></caption><thead><tr><th>Team</th><th class="r">At kickoff</th><th class="r">Now</th><th class="r">Change</th><th class="r hide-sm">Title</th></tr></thead><tbody>${odShow.map((o) => `<tr><td class="tm-cell"><a class="mgr" href="#m-${o.k}">${esc(T[o.tid].team)}</a><span class="sub">${esc(T[o.tid].mgr)}</span></td><td class="r num">${pct(o.po0)}</td><td class="r num"><b data-anim="od-${o.tid}" data-v="${o.po}" data-fmt="pct">${pct(o.po)}</b></td><td class="r num">${delta(o.d)}</td><td class="r num hide-sm">${pct(o.title)}</td></tr>`).join('')}</tbody></table></div>` : '';
+    const tbl = odShow.length ? `<div class="sheet tbl"><table><caption>${inPO ? 'Title' : 'Playoff'} odds right now <span class="muted">· if every game finished the way it's trending</span></caption><thead><tr><th>Team</th><th class="r">At kickoff</th><th class="r">Now</th><th class="r">Change</th>${inPO ? '' : '<th class="r hide-sm">Title</th>'}</tr></thead><tbody>${odShow.map((o) => `<tr><td class="tm-cell"><a class="mgr" href="#m-${o.k}">${esc(T[o.tid].team)}</a><span class="sub">${esc(T[o.tid].mgr)}</span></td><td class="r num">${pct(inPO ? o.title0 : o.po0)}</td><td class="r num"><b data-anim="od-${o.tid}" data-v="${inPO ? o.title : o.po}" data-fmt="pct">${pct(inPO ? o.title : o.po)}</b></td><td class="r num">${delta(o.d)}</td>${inPO ? '' : `<td class="r num hide-sm">${pct(o.title)}</td>`}</tr>`).join('')}</tbody></table></div>` : '';
     const fresh = L.fast ? `scores from ESPN at ${new Date(L.fast).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })} · odds ${when}` : (when ? `updated ${when}` : '');
     const anyOn = L.games.some((g) => g.status !== 'pre');
     const head = anyOn ? `<div class="eyebrow"><span class="live-dot${L.final ? ' off' : ''}"></span>${L.final ? 'All games final' : 'Live'}${fresh ? ` · ${fresh}` : ''}</div><h2>Week ${L.wk}, live</h2>`
@@ -1425,6 +1499,11 @@ main:has(> .foldable) { gap: 22px; }
   const ODDS_CACHE = { key: '', val: null };
   function liveOdds(L, games) {
     if (!D.live || !D.live.machine) return L.odds;
+    if (D.live.bracket) {
+      const B = D.live.bracket, f = (k) => B.games.map((g) => { const x = games.find((q) => q.h === g.h && q.a === g.a); return x ? x[k] : g.hwin; });
+      const now = bracketTitle(B, f('hwin')), pre = bracketTitle(B, f('hwin0'));
+      return Object.keys(now).map((t) => ({ tid: +t, po: 1, po0: 1, title: now[t], title0: pre[t], div: 0, bye: 0 }));
+    }
     const key = games.map((g) => g.hwin.toFixed(3)).join(',');
     if (ODDS_CACHE.key === key) return ODDS_CACHE.val;
     try {
@@ -1478,6 +1557,7 @@ main:has(> .foldable) { gap: 22px; }
   function redrawLive() {
     const slot = document.getElementById('live-slot'); if (slot && liveOk(LIVE)) animSwap(slot, liveHtml(slot.dataset.full !== 'false'));
     const yw = document.querySelector('#view .yw'); if (yw) animSwap(yw, yourWeekHtml(), true);
+    const pf = document.getElementById('pf-slot'); if (pf && D.live && D.live.bracket) animSwap(pf, playoffsHtml());
     const pp = document.querySelector('#view .pp'); if (pp) animSwap(pp, pictureHtml(), true);
     else if (location.hash === '' || location.hash === '#' || location.hash === '#home') { const h = pictureHtml(); if (h) { const anchor = document.querySelector('#view .yw') || document.querySelector('#view #live-slot'); if (anchor) anchor.insertAdjacentHTML(anchor.classList.contains('yw') ? 'afterend' : 'beforebegin', h); } }
     renderTicker(); markMe(); mastState(); fitTables(); mLiveBtn();
@@ -2033,15 +2113,15 @@ main:has(> .foldable) { gap: 22px; }
     if (copp) facts.push(card('Always a bridesmaid', [1], copp.ru.length, mlink(copp.key), `Runner-up finishes: ${copp.ru.join(', ')}. Finally won it in ${copp.titles.join(', ')}.`, () => ''));
     const ws = R.winStreak[0]; facts.push(card('Longest win streak', [1], ws.n, mlink(ws.key), `${ws.start[0]} Wk ${ws.start[1]} through ${ws.end[0]} Wk ${ws.end[1]}`, () => ''));
     const lk = R.lucky[0]; facts.push(card('Luckiest season', [1], sgn(lk.luck), mlink(lk.key, lk.mgr), `${slink(lk.y)}: went ${wl(lk.w, lk.l)} but scored like a ${f1(lk.exp)}-win team`, () => ''));
-    let html = mePromptHtml() + yourWeekHtml() + pictureHtml();
+    let html = mePromptHtml() + yourWeekHtml() + pictureHtml() + `<div id="pf-slot">${playoffsHtml()}</div>`;
     if (cur) {
-      const lastKey = `${cur.y}-${cur.played}`;
+      const lastKey = `${cur.y}-${D.meta.cur.week}`, inPo = !!(D.live && D.live.bracket);
       html += matchupsHtml(false).replace('<div id="live-slot">', '<div id="live-slot" data-full="false">');
       html += paperTeaserHtml();
-      html += `<section><div class="sec-head"><div class="eyebrow">${cur.y} season · through Week ${cur.played}</div><h2>This season</h2><a href="#s-${cur.y}" class="eyebrow">Everything on ${cur.y} →</a></div>
+      html += `<section><div class="sec-head"><div class="eyebrow">${cur.y} season · ${inPo ? 'regular season final' : `through Week ${cur.played}`}</div><h2>This season</h2><a href="#s-${cur.y}" class="eyebrow">Everything on ${cur.y} →</a></div>
         <div class="sheet tbl">${powerTable(true, 5)}<div class="more-row"><a href="#s-${cur.y}">All ${cur.rows.length} teams, odds, finishes and schedule luck →</a></div></div>
         ${endsHtml()}${watchHtml()}
-        <article class="sheet recap" style="margin-top:14px"><span class="eyebrow">Week ${cur.played} recap</span>${recapHtml(lastKey)}</article></section>`;
+        <article class="sheet recap" style="margin-top:14px"><span class="eyebrow">Week ${D.meta.cur.week} recap${inPo && D.recaps[lastKey] && D.recaps[lastKey].po ? ` · ${esc(D.recaps[lastKey].label)}` : ''}</span>${recapHtml(lastKey)}</article></section>`;
     }
     const LR = legacyRanks(LW_DEFAULT, false), top5 = [...D.managers].sort((a, b) => LR[a.key] - LR[b.key]).slice(0, 5);
     html += `<section><div class="sec-head"><div class="eyebrow">Legacy points, all seasons</div><h2>All-time top five</h2><a href="#managers" class="eyebrow">Full ranking &amp; build your own →</a></div><div class="sheet"><ol class="goat-list">${top5.map((m, i) => { const p = PARTS[m.key]; return `<li class="goat-row${i === 0 ? ' top' : ''}"><span class="gr">${i + 1}</span>${badge(m.key)}<div class="gm"><div class="gn">${mlink(m.key)}</div><div class="gbits"><span class="chip">${p.t} ${p.t === 1 ? 'title' : 'titles'}</span><span class="chip">${p.po} playoffs</span>${p.ru ? `<span class="chip">${p.ru} 2nd</span>` : ''}</div></div><span class="gs num">${legacy(m.key, LW_DEFAULT, false)}</span></li>`; }).join('')}</ol></div></section>`;
@@ -2295,7 +2375,7 @@ main:has(> .foldable) { gap: 22px; }
     P.PW = !s.done && D.power.length ? `<section><div class="sec-head"><div class="eyebrow">Through week ${s.played}</div><h2>Power rankings</h2></div><div class="sheet tbl">${powerTable(false)}</div>${endsHtml()}<p class="note">${POWER_NOTE}</p></section>` : '';
     P.RT = !s.done && D.power.length ? ratingsHtml() : '';
     const iss = NEWS.filter((x) => x.y === s.y);
-    P.NW = iss.length ? `<section><div class="sec-head"><div class="eyebrow">${esc(LG.paper)}</div><h2>The paper</h2></div><div class="pp-more" style="margin:0">${iss.map((x) => `<a href="#news-${x.y}-${x.wk}"><b>Week ${x.wk}</b> ${esc(x.title)}</a>`).join('')}</div></section>` : '';
+    P.NW = iss.length ? `<section><div class="sec-head"><div class="eyebrow">${esc(LG.paper)}</div><h2>The paper</h2></div><div class="pp-more" style="margin:0">${iss.map((x) => `<a href="#${newsId(x)}"><b>${newsWk(x)}</b> ${esc(x.title)}</a>`).join('')}</div></section>` : '';
     // one section per question: where do things stand, who gets in, who's actually good
     const stTitle = s.done ? 'Final standings' : 'Standings';
     P.STX = `<section id="standings"><div class="sec-head"><h2>${stTitle}</h2></div>${tabset([['Table', secInner(P.ST)], ['Divisions', secInner(P.DV)], ['The race', secInner(P.RC)]])}</section>`;
@@ -3064,7 +3144,7 @@ main:has(> .foldable) { gap: 22px; }
     else if ((m = h.match(/^s-(\d{4})$/))) { const live_ = D.meta.cur && +m[1] === D.meta.cur.y && !seasonOf(+m[1]).done; tab = live_ ? 'now' : 'seasons'; html = views.season(+m[1]); after = () => seasonAfter(+m[1]); }
     else if ((m = h.match(/^rp-(\d{4})-(\d{1,2})-([a-z]+)-([a-z]+)$/))) { const y = +m[1]; const live_ = D.meta.cur && y === D.meta.cur.y && !seasonOf(y).done; tab = live_ ? 'now' : 'seasons'; html = views.season(y); after = async () => { seasonAfter(y); const src = await replayFor(y, +m[2], m[3], m[4]); if (src) openReplay(src); }; }
     else if (h === 'machine') { tab = 'machine'; html = views.machine(); after = machineAfter; }
-    else if ((m = h.match(/^news-(\d{4})-(\d{1,2})$/))) { tab = 'home'; html = newsView(+m[1], +m[2]); after = () => newsAfter(+m[1], +m[2]); }
+    else if ((m = h.match(/^news-(\d{4})-(\d{1,2})(-preview)?$/))) { tab = 'home'; html = newsView(+m[1], +m[2], m[3]); after = () => newsAfter(+m[1], +m[2], m[3]); }
     else if (h === 'history') { tab = 'seasons'; html = views.seasons(); after = () => { const t = $('timeline'); if (t) { unfold(t); t.scrollIntoView(); } }; }
     else if ((m = h.match(/^w-(\d{4})-([a-z]+)$/))) { tab = 'managers'; html = views.wrapped(+m[1], m[2]); after = wrappedAfter; }
     else if ((m = h.match(/^compare(?:-([a-z]+)-([a-z]+))?$/))) { tab = 'managers'; html = views.compare(m[1], m[2]); after = compareAfter; }

@@ -23,12 +23,18 @@ if not over:
     if not (isinstance(issue.get('bullets'), list) and len(issue['bullets']) == 3 and all(isinstance(b, str) for b in issue['bullets'])):
         problems.append('bullets: exactly three strings')
 if not problems:
-    if not over and (issue['y'], issue['wk']) != (facts['season'], facts['week']):
-        problems.append(f"issue is for {issue['y']} week {issue['wk']}, but the data is {facts['season']} week {facts['week']}")
+    want = facts.get('week', 0) + (1 if issue.get('edition') == 'preview' else 0)
+    if issue.get('edition') not in (None, 'preview'): problems.append('edition can only be "preview"')
+    if issue.get('edition') == 'preview' and not facts.get('playoffs'): problems.append('a preview needs a playoff round coming up')
+    if not over and (issue['y'], issue['wk']) != (facts['season'], want):
+        problems.append(f"issue is for {issue['y']} week {issue['wk']}, but should be {facts['season']} week {want}")
     if len(issue['title']) > 80: problems.append('title is over 80 characters')
     if len(issue['groupme']) > 700: problems.append('groupme teaser is over 700 characters')
     if not 1 <= len(issue['sections']) <= 7: problems.append('use 1–7 sections')
     for s in issue['sections']:
+        tb = s.get('table')
+        if tb is not None and not (isinstance(tb, dict) and isinstance(tb.get('cols'), list) and all(isinstance(r, list) and len(r) == len(tb['cols']) and all(isinstance(c, str) for c in r) for r in tb.get('rows') or [[]])):
+            problems.append('table needs "cols" and "rows" of strings, the same width')
         if not isinstance(s.get('head'), str) or not isinstance(s.get('body'), list) or not all(isinstance(p, str) for p in s['body']):
             problems.append('each section needs "head" (text) and "body" (list of paragraphs)')
     words = sum(len(p.split()) for s in issue['sections'] for p in s.get('body', []))
@@ -74,7 +80,8 @@ for g in facts.get('nextWeek', []):
 hbt = issue.get('heartbreak') if isinstance(issue.get('heartbreak'), dict) else {}
 parts = ([issue.get(k, '') for k in ('title', 'dek', 'groupme', 'subject', 'preheader', 'signoff')] + list(issue.get('bullets') or [])
          + [str(v) for t in (issue.get('tiles') or []) for v in t] + [hbt.get('label', ''), hbt.get('text', '')]
-         + [p for s in issue.get('sections', []) for p in [s.get('head', '')] + s.get('body', []) + [(s.get('chart') or {}).get('caption', '')]]
+         + [p for s in issue.get('sections', []) for p in [s.get('head', '')] + s.get('body', []) + [(s.get('chart') or {}).get('caption', '')]
+            + [c for r in (s.get('table') or {}).get('rows', []) for c in r]]
          + [(hbt.get('chart') or {}).get('caption', '')])
 parts = [p for p in parts if isinstance(p, str)]
 text = ' '.join(parts)
@@ -102,7 +109,7 @@ sents = [x.strip() for x in re.split(r'(?<=[.?])\s+', ' '.join(p for s in issue.
 for a, b, c in zip(sents, sents[1:], sents[2:]):
     if a.split()[:1] == b.split()[:1] == c.split()[:1]: warns.append(f'three sentences in a row open with "{a.split()[0]}"')
 idx_path = os.path.join(ROOT, CFG['site']['dir'], 'newsletter', 'index.json')
-past = [x for x in (json.load(open(idx_path)) if os.path.exists(idx_path) else []) if (x['y'], x['wk']) != (issue.get('y'), issue.get('wk'))][:3]
+past = [x for x in (json.load(open(idx_path)) if os.path.exists(idx_path) else []) if (x['y'], x['wk'], x.get('edition')) != (issue.get('y'), issue.get('wk'), issue.get('edition'))][:3]
 def grams(t, n=7):
     w = re.findall(r"[a-z0-9'%.]+", t.lower()); return {' '.join(w[i:i + n]) for i in range(len(w) - n + 1)}
 mine = grams(text)
@@ -123,12 +130,13 @@ if '--check' in sys.argv:
     print('Issue OK.'); sys.exit()
 
 out = os.path.join(ROOT, CFG['site']['dir'], 'newsletter'); os.makedirs(out, exist_ok=True)
-name = f"{issue['y']}-w{issue['wk']:02d}.json"
+name = f"{issue['y']}-w{issue['wk']:02d}{'-preview' if issue.get('edition') else ''}.json"
 json.dump(issue, open(os.path.join(out, name), 'w'), indent=1, ensure_ascii=False)
-ip = os.path.join(out, 'index.json')
+# previews have their own list, so the weekly job and the GroupMe post never take one for that week's recap
+ip = os.path.join(out, 'previews.json' if issue.get('edition') else 'index.json')
 idx = json.load(open(ip)) if os.path.exists(ip) else []
-idx = [x for x in idx if (x['y'], x['wk']) != (issue['y'], issue['wk'])]
-idx.insert(0, dict(y=issue['y'], wk=issue['wk'], title=issue['title'], dek=issue['dek'], subject=issue.get('subject'), file=name))
-idx.sort(key=lambda x: (-x['y'], -x['wk']))
+idx = [x for x in idx if (x['y'], x['wk'], x.get('edition')) != (issue['y'], issue['wk'], issue.get('edition'))]
+idx.insert(0, dict(y=issue['y'], wk=issue['wk'], title=issue['title'], dek=issue['dek'], subject=issue.get('subject'), file=name, **({'edition': 'preview'} if issue.get('edition') else {})))
+idx.sort(key=lambda x: (-x['y'], -x['wk'], bool(x.get('edition'))))
 json.dump(idx, open(ip, 'w'), indent=1, ensure_ascii=False)
 print(f'Saved {os.path.relpath(os.path.join(out, name), ROOT)}\n\nGroupMe:\n{issue["groupme"]}')

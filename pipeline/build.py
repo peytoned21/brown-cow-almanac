@@ -118,6 +118,7 @@ for s in seasons:
         gl.append(dict(mp=mp, h=h, hs=hs, a=a, as_=as_, tier=TIER.get(tier, 2), tname=tier, div=(2 if (s['two'] and mp > last_reg) else 1)))
     s['g'] = gl
     s['played'] = max([g['mp'] for g in gl if g['tier'] == 0] or [0])
+    s['lastWk'] = max([g['mp'] for g in gl if g['tier'] in (0, 1)] or [0])     # last finished week, playoffs included
     # playoff field = every team that appears in the winners bracket; seeds re-numbered 1..n in ESPN's seed order
     pt = {x for g in gl if g['tier'] == 1 for x in (g['h'], g['a'])}
     s['poTeams'] = pt
@@ -295,35 +296,7 @@ for s in done:
         swap_seasons.append(dict(y=s['y'], key=k, mgr=s['sl'][t], w=tt['w'], l=tt['l'], exp=round(st.mean(recs), 2), made=made, pmake=round(pm, 2)))
 
 # ---------------------------------------------------------------- weekly lineups: bench, legends, player-weeks, rosters
-ELIG_ORDER = ['0', '2', '4', '6', '16', '17', '23', '7']
-def optimal(entries, slots):
-    """Best possible lineup. Greedy fill by slot type is exact except for players eligible at two positional
-    slots (QB/TE, RB/WR), so those few are tried in every position and the best total is kept."""
-    import itertools
-    def elig(e):
-        el = set(e[3].split('.')) if e[3] else set()
-        if el & {'2', '4', '6'}: el.add('23')  # FLEX takes any RB, WR or TE (ESPN slot 23 is dropped from eligibility lists)
-        if len(e) > 1 and e[1] not in (20, 21, -1, None): el.add(str(e[1]))  # a slot he actually started in (e.g. Taysom Hill at TE)
-        return el
-    pool = sorted([(e[2], e[0], elig(e)) for e in entries], key=lambda x: -x[0])
-    types = [sid for sid in ELIG_ORDER if int(slots.get(sid, 0)) > 0 and sid not in ('23', '7')]
-    multi = [i for i, (_, _, el) in enumerate(pool) if len(el & set(types)) > 1][:6]
-    def greedy(pl):
-        used = set(); total = 0.0
-        for sid in ELIG_ORDER:
-            for _ in range(int(slots.get(sid, 0))):
-                for k, (pts, pid, el) in enumerate(pl):
-                    if k in used or sid not in el: continue
-                    used.add(k); total += pts; break
-        return total
-    best = greedy(pool)
-    for combo in itertools.product(*[sorted(pool[i][2] & set(types)) + [None] for i in multi]):
-        pl = list(pool)
-        for i, ch in zip(multi, combo):
-            pts, pid, el = pl[i]
-            pl[i] = (pts, pid, (el - set(types)) | ({ch} if ch else set()))
-        best = max(best, greedy(pl))
-    return best
+from lineup import ELIG_ORDER, optimal
 
 bench = collections.defaultdict(lambda: [0.0, 0.0, 0])  # k -> actual, optimal, weeks
 bench_season = collections.defaultdict(lambda: [0.0, 0.0, 0])
@@ -642,7 +615,8 @@ for s in seasons:
                 if c >= 3: bits.append(f"{SHORT[BRIDESMAID]}'s {ordinal(c)} runner-up finish")
         headline = '; '.join(bits)
     elif not s['done']:
-        headline = f"In progress through Week {s['played']}"
+        n_po = len([g for g in s['games'] if g[5] == 'WINNERS_BRACKET' and g[0] == s['lastWk'] + 1])
+        headline = f"In progress through Week {s['played']}" if s['lastWk'] + 1 <= reg or not n_po else 'The final is this week' if n_po == 1 else 'Semifinals this week' if len({x for g in s['games'] if g[5] == 'WINNERS_BRACKET' and g[0] == s['lastWk'] + 1 for x in (g[1], g[3])}) == 4 and not (s['settings']['po'] == 6 and s['lastWk'] == reg) else 'Quarterfinals this week'
     # division standings
     divs = []
     if len(s['settings']['divisions']) > 1:
@@ -818,13 +792,17 @@ for s in done:
 
 # ---------------------------------------------------------------- weekly recaps (every week of every season)
 recaps = {}
-def nm(s, tid): return sshort(s['tm'][tid]['owners'])
+def nm(s, tid):
+    n = sshort(s['tm'][tid]['owners'])
+    return SHORT.get(s['fk'][tid], n) if s is CUR or n in ('Mike', 'Michael') else n      # two Mikes: never just 'Mike'
 def vb(name, one, many): return many if '&' in name else one
 for s in seasons:
     y = s['y']; reg = s['settings']['reg']
     bw = {}
     for b in bench_weeks:
         if b['y'] == y: bw[(b['wk'], b['key'])] = b
+    # the week of the final: known for finished seasons, worked out from the bracket's size for the one in progress
+    last_po = max([x['mp'] for x in s['g'] if x['tier'] == 1] or [0]) if s['done'] else reg + (3 if s['settings']['po'] == 6 else 2)
     for wk in sorted({g['mp'] for g in s['g'] if g['tier'] != 2}):
         gs = [g for g in s['g'] if g['mp'] == wk and g['tier'] != 2]
         if not gs: continue
@@ -836,9 +814,9 @@ for s in seasons:
             sides.append((g['as_'] / div, g['a'], g['hs'] / div, g['h'], g))
         hi = max(sides, key=lambda x: x[0]); lo = min(sides, key=lambda x: x[0])
         lines = []
-        label = ('Week %d' % wk) if wk <= reg else ({1: 'Final'}.get(max(x['mp'] for x in s['g'] if x['tier'] == 1) - wk + 1, 'Playoffs'))
+        label = ('Week %d' % wk) if wk <= reg else ({1: 'Final'}.get(last_po - wk + 1, 'Playoffs'))
         if po:
-            rnd = max(x['mp'] for x in s['g'] if x['tier'] == 1) - wk
+            rnd = last_po - wk
             label = 'Final' if rnd == 0 else 'Semifinals' if rnd == 1 else 'Quarterfinals'
         pw = ' a week' if div == 2 else ''
         lines.append(f"{nm(s, hi[1])} {'averaged' if div == 2 else 'put up'} the {'round' if div == 2 else 'week'}'s top score, {hi[0]:.1f}{pw}, {'beating' if hi[0] > hi[2] else 'and still losing to'} {nm(s, hi[3])}.")
@@ -1130,6 +1108,41 @@ if CUR:
         if pv: pv[0]['gotw'] = True
         preview = dict(wk=played + 1, games=pv)
 
+    # ---- the playoffs: the round about to be played, and title odds that know who is already out
+    bracket = None; bw = s['lastWk'] + 1
+    if up and up.get('mp') == bw and bw > reg and not s['two']:
+        from bracket import title_odds
+        from math import erf, sqrt
+        pairs = [(g[1], g[3]) for g in s['games'] if g[0] == bw and g[5] == 'WINNERS_BRACKET' and g[1] and g[3]]
+        last_po_ = reg + (3 if po == 6 else 2); rname = {0: 'Final', 1: 'Semifinals', 2: 'Quarterfinals'}.get(last_po_ - bw)
+        order_ = seed_teams(tids, {t: s['tm'][t]['div'] for t in tids}, W0, PF0, H0, G0, po, pw_for(y))[0]
+        sd_no = {t: i_ + 1 for i_, t in enumerate(order_)}
+        if pw_for(y) and bw == reg + 1 and po == 4: pairs = [(order_[0], order_[3]), (order_[1], order_[2])]   # the points spot: ESPN fills it by record
+        pairs = [tuple(sorted(p, key=lambda t: sd_no.get(t, 99))) for p in pairs]; pairs.sort(key=lambda p: sd_no.get(p[0], 99))
+        if pairs and rname and all(t in sd_no for p in pairs for t in p):
+            bp = {}; tops = {}
+            for t_, ents in up['teams'].items():
+                ok_ = [e for e in ents if e[4] not in ('OUT', 'INJURY_RESERVE', 'SUSPENSION')]
+                bp[int(t_)] = round(optimal([e[:4] for e in ok_], s['settings']['slots']), 1)
+                tops[int(t_)] = [[*s['players'].get(str(e[0]), ['?', ''])[:2], e[2], e[4] if e[4] in ('QUESTIONABLE', 'DOUBTFUL') else ''] for e in sorted(ok_, key=lambda e: -e[2])[:3]]
+            bg = []
+            for h, a in pairs:
+                met = [[g['mp'], g['hs'] if g['h'] == h else g['as_'], g['as_'] if g['h'] == h else g['hs']] for g in s['g'] if {g['h'], g['a']} == {h, a} and g['tier'] != 2]
+                side = lambda t: dict(tid=t, key=s['fk'][t], team=s['tm'][t]['name'], seed=sd_no[t], rec=f"{W0[t]:g}–{played - W0[t]:g}", ppg=round(PF0[t] / played, 1),
+                                      form=round(st.mean([(g['hs'] if g['h'] == t else g['as_']) for g in sorted(s['g'], key=lambda g: g['mp']) if t in (g['h'], g['a']) and g['tier'] != 2][-3:]), 1),
+                                      hi=max((g['hs'] if g['h'] == t else g['as_']) for g in s['g'] if t in (g['h'], g['a'])), rating=round(rating_at[played][t]['r'], 1), proj=bp[t], top=tops[t])
+                bg.append(dict(h=h, a=a, hp=bp[h], ap=bp[a], hwin=round(0.5 * (1 + erf((bp[h] - bp[a]) / (2 * sd))), 3), H=side(h), A=side(a), met=met, h2h=h2h.get((s['fk'][h], s['fk'][a]), [0, 0, 0])))
+            byes_ = []
+            if rname == 'Quarterfinals':
+                byes_ = [dict(tid=order_[0], plays=next(i_ for i_, p in enumerate(pairs) if order_[3] in p)), dict(tid=order_[1], plays=next(i_ for i_, p in enumerate(pairs) if order_[2] in p))]
+            past = [[g['mp'], g['h'], g['hs'], g['a'], g['as_']] for g in s['g'] if g['tier'] == 1]
+            bracket = dict(wk=bw, round=rname, games=bg, byes=byes_, past=past, seeds=sd_no)
+            fin_, ti_ = title_odds(bracket, [g['hwin'] for g in bg], mu, sd)
+            for g in bg:
+                g['hIf'] = round(ti_[g['h']] / max(g['hwin'], 1e-6), 3); g['aIf'] = round(ti_[g['a']] / max(1 - g['hwin'], 1e-6), 3)
+            for o in odds: o['final'] = round(fin_.get(o['tid'], 0), 3); o['title'] = round(ti_.get(o['tid'], 0), 3)     # the bracket is set: use it, with this week's projections
+            odds.sort(key=lambda x: (-x['title'], -x['po'], -x['w']))
+
     # odds history: re-run the simulation as of the end of every week so far
     oddsHist = collections.defaultdict(list)
     for w in range(1, played + 1):
@@ -1137,6 +1150,11 @@ if CUR:
         n_ = N if w == played else 3000
         for t in tids:
             oddsHist[s['fk'][t]].append([w, round(c_[t]['po'] / n_, 3), round(c_[t]['title'] / n_, 3)])
+
+    if bracket:
+        for o in odds:
+            if not bracket['past']: oddsHist[o['key']].pop()
+            oddsHist[o['key']].append([s['lastWk'], o['po'], o['title']])
 
     # clinch / elimination (worst case for clinching, best case for elimination; points tiebreaks ignored)
     rem = collections.Counter()
@@ -1192,7 +1210,7 @@ if CUR:
         espnSeeds=[t['id'] for t in sorted(s['teams'], key=lambda t: t['seed'] or 99)],
         **({'pw': pw_for(y)} if pw_for(y) else {}),
     )
-    clinch = dict(preview=preview, oddsHist=dict(oddsHist), remWeeks=reg - played, sd=round(sd, 1), machine=machine)
+    clinch = dict(preview=preview, oddsHist=dict(oddsHist), remWeeks=reg - played, sd=round(sd, 1), machine=machine, **({'bracket': bracket} if bracket else {}))
 
 # ---------------------------------------------------------------- manager profiles
 H = {a: {b: h2h.get((a, b), [0, 0, 0]) for b in keys if b != a} for a in keys}
@@ -1467,7 +1485,7 @@ div_names = [[s['y'], [d[1] for d in s['settings']['divisions']]] for s in seaso
 top_seed_titles = sum(1 for s in season_out if s['done'] and s['final'] and s['final']['wseed'] == 1)
 out = dict(
     meta=dict(league=seasons[-1]['name'], founded=seasons[0]['y'], updated=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC'),
-              cur=dict(y=CUR['y'], week=CUR['played']) if CUR else None, nSeasons=len(seasons), nDone=len(done),
+              cur=dict(y=CUR['y'], week=CUR['lastWk']) if CUR else None, nSeasons=len(seasons), nDone=len(done),
               lineupYears=[s['y'] for s in seasons if s['weeks']], benchYears=[s['y'] for s in seasons if s['tx']],
               topSeedTitles=top_seed_titles),
     managers=managers, h2h=H, seasons=season_out, records=records, greatest=greatest, rivalries=riv[:12], lopsided=lopsided,

@@ -145,6 +145,15 @@ def race(F, theme):
     return head('The race', theme) + f'<div style="{SANS}font-size:13px;color:{SOFT};padding-bottom:6px">{note}</div>' + body, txt
 
 
+def table(t, theme):
+    if not t: return ''
+    al = lambda i: 'left' if i == 0 else 'right'
+    h = ''.join(f'<td style="{SANS}font-size:10px;letter-spacing:1.2px;color:{SOFT};font-weight:bold;padding:0 0 6px {0 if i == 0 else 8}px;text-align:{al(i)}">{esc(c).upper()}</td>' for i, c in enumerate(t['cols']))
+    b = ''.join('<tr>' + ''.join(f'<td valign="top" style="{SANS}font-size:14px;line-height:20px;color:{INK};padding:8px 0 8px {0 if i == 0 else 8}px;border-top:1px solid {RULE};text-align:{al(i)}">{rich(c)}</td>'
+                                 for i, c in enumerate(r)) + '</tr>' for r in t['rows'])
+    return f'<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px"><tr>{h}</tr>{b}</table>'
+
+
 def main():
     cfg_path, issue_path, out = sys.argv[1], sys.argv[2], sys.argv[3]
     os.makedirs(out, exist_ok=True)
@@ -156,7 +165,7 @@ def main():
     theme, paper = CFG['site']['theme'], CFG['page'].get('paperName', 'The Weekly')
     bg = CFG['site'].get('bg', '#f3ecdc')
     by_short = {m['short']: m['key'] for m in D['managers']}
-    url = f"{CFG['site']['url']}#news-{I['y']}-{I['wk']}"
+    url = f"{CFG['site']['url']}#news-{I['y']}-{I['wk']}{'-preview' if I.get('edition') else ''}"
 
     # replay for charts
     games = []
@@ -177,7 +186,7 @@ def main():
         return img(f'att{n}', f"{c['game'][0]}'s win chance against {c['game'][1]}", c.get('caption'))
 
     when = datetime.datetime.now(ET)
-    kicker = f"{I['y']} · WEEK {I['wk']} · {when.strftime('%a, %b ').upper()}{when.day}"
+    kicker = f"{I['y']} · WEEK {I['wk']}{' PREVIEW' if I.get('edition') else ''} · {when.strftime('%a, %b ').upper()}{when.day}"
     parts, txt = [], []
     # masthead
     parts.append(f'<tr><td align="center" bgcolor="{theme}" style="background-color:{theme};padding:26px 20px 22px;border-radius:16px 16px 0 0">'
@@ -203,9 +212,10 @@ def main():
     # sections, with the heartbreak after the lead
     hb = I.get('heartbreak')
     for n, s in enumerate(I['sections']):
-        inner = head(s['head'], theme) + ''.join(para(p) for p in s['body']) + chart_for(s.get('chart'))
+        inner = head(s['head'], theme) + ''.join(para(p) for p in s['body']) + table(s.get('table'), theme) + chart_for(s.get('chart'))
         parts.append(row(inner))
         txt += [s['head'].upper(), ''] + [plain(p) + '\n' for p in s['body']]
+        if s.get('table'): txt += [' · '.join(plain(c) for c in r) for r in s['table']['rows']] + ['']
         if n == 0 and hb:
             box = (label('Heartbreak of the week · ' + hb['label'], BRASS) + f'<div style="{SERIF}font-size:16px;line-height:25px;color:{INK}">{rich(hb["text"])}</div>')
             ch = chart_for(hb.get('chart'))
@@ -218,13 +228,13 @@ def main():
         txt += ['THE RACE', ''] + rt + ['']
     parts.append(f'<tr><td align="center" bgcolor="{WHITE}" style="background-color:{WHITE};padding:14px 24px 22px">'
                  f'<a href="{html.escape(url)}" style="display:inline-block;background-color:{theme};color:#ffffff;{SANS}font-size:14px;font-weight:bold;'
-                 f'letter-spacing:1px;text-decoration:none;padding:14px 26px;border-radius:8px">READ IT ON THE SITE, WITH REPLAYS</a></td></tr>')
+                 f'letter-spacing:1px;text-decoration:none;padding:14px 26px;border-radius:8px">{'READ IT ON THE SITE' if I.get('edition') or not games else 'READ IT ON THE SITE, WITH REPLAYS'}</a></td></tr>')
     if I.get('signoff'):
         parts.append(row(f'<div style="{SERIF}font-size:16px;line-height:24px;color:{INK};font-style:italic">{rich(I["signoff"])}</div>', '0 24px 26px'))
         txt += [plain(I['signoff']), '']
     parts[-1] = parts[-1].replace('padding:0 24px 26px', 'padding:0 24px 26px;border-radius:0 0 16px 16px', 1)
     parts.append(f'<tr><td align="center" style="padding:16px 16px 8px;{SANS}font-size:12px;line-height:18px;color:{SOFT}">'
-                 f'Written each Tuesday from the league\'s own numbers. Every figure comes from the almanac.<br>'
+                 f'Written from the league\'s own numbers. Every figure comes from the almanac.<br>'
                  f'<a href="{html.escape(CFG["site"]["url"])}" style="color:{SOFT}">{esc(CFG["site"]["url"].replace("https://", ""))}</a></td></tr>')
     txt += [f'Read it on the site: {url}']
     pre = esc(I.get('preheader', '')) + '&#847; ' * 60
