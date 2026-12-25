@@ -219,7 +219,7 @@ def main():
     last = next((m for m in full.get('schedule') or [] if m.get('matchupPeriodId') == wk - 1
                  and me['id'] in ((m.get('home') or {}).get('teamId'), (m.get('away') or {}).get('teamId'))), None)
     last_result = None
-    if last:
+    if last and (last.get('home') or {}).get('teamId') is not None and (last.get('away') or {}).get('teamId') is not None:
         h, aw = last.get('home') or {}, last.get('away') or {}
         mine, theirs = (h, aw) if h.get('teamId') == me['id'] else (aw, h)
         last_result = {'week': wk - 1, 'opp': tname(teams[theirs['teamId']]), 'me': mine.get('totalPoints'),
