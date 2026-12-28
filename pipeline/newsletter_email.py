@@ -1,6 +1,8 @@
 """Render a league newsletter issue as an email: HTML, plain text, win-chance charts and a phone-width preview.
 
-Usage: python3 pipeline/newsletter_email.py LEAGUE_CONFIG ISSUE_JSON OUT_DIR [--no-preview]
+Usage: python3 pipeline/newsletter_email.py LEAGUE_CONFIG ISSUE_JSON OUT_DIR [--no-preview] [--live LIVE_JSON]
+
+A "pregame" edition (mid-week, games still to play) needs --live: its charts and title odds come from the live snapshot.
 
 Writes into OUT_DIR:
   email.html        the email (Gmail-safe: tables, inline styles, bgcolor attributes; images as cid:att0, cid:att1, ...)
@@ -64,15 +66,23 @@ def chart_png(game, follow, D, path, theme):
     ax.fill_between(xs, ys, 50, where=[y < 50 for y in ys], step='post', color='#b2392c', alpha=.14, linewidth=0)
     ax.step(xs, ys, where='post', color=INK, linewidth=1.8)
     ax.axhline(50, color=RULE, linewidth=1, linestyle=(0, (3, 3)))
-    won = game['win'] == follow
+    won = game['win'] == follow; open_ = game['win'] is None
     i = (min if won else max)(range(len(ys)), key=lambda j: ys[j])
     t_i = datetime.datetime.fromtimestamp(pts[i][0] * 60, ET)
     note = f"{round(ys[i])}% · {t_i.strftime('%a ')}{t_i.strftime('%I:%M%p').lstrip('0').lower()}"
     ax.scatter([xs[i]], [ys[i]], s=46, color=theme, zorder=5, edgecolor=WHITE, linewidth=1.5)
-    ax.annotate(note, (xs[i], ys[i]), xytext=(0, 12 if ys[i] < 50 else -20), textcoords='offset points',
-                ha='center' if 0.12 < xs[i] / max(xs[-1], 1) < .88 else ('left' if xs[i] / max(xs[-1], 1) <= .12 else 'right'),
-                fontsize=11, fontweight='bold', color=theme, zorder=6,
-                bbox=dict(boxstyle='round,pad=0.3', fc=WHITE, ec=RULE, lw=.8))
+    box = dict(boxstyle='round,pad=0.3', fc=WHITE, ec=RULE, lw=.8)
+    if open_:   # both labels sit in the empty space under the line
+        ax.plot([xs[i], xs[i]], [20, ys[i]], color=theme, lw=1, alpha=.45, zorder=2)
+        left = xs[i] / max(xs[-1], 1) < .4
+        ax.text(xs[i], 13, 'Peak ' + note, ha='center' if left else 'right', va='center', fontsize=11, fontweight='bold', color=theme, zorder=6, bbox=box)
+    else:
+        ax.annotate(note, (xs[i], ys[i]), xytext=(0, 12 if ys[i] < 50 else -20), textcoords='offset points',
+                    ha='center' if 0.12 < xs[i] / max(xs[-1], 1) < .88 else ('left' if xs[i] / max(xs[-1], 1) <= .12 else 'right'),
+                    fontsize=11, fontweight='bold', color=theme, zorder=6, bbox=box)
+    if open_:
+        ax.scatter([xs[-1]], [ys[-1]], s=60, color='#9a6b12', zorder=7, edgecolor=WHITE, linewidth=1.5, clip_on=False)
+        ax.text(xs[-1], 13, f'Now {round(ys[-1])}%', ha='right', va='center', fontsize=11, fontweight='bold', color='#9a6b12', zorder=7, bbox=box)
     ax.set_ylim(0, 100); ax.set_xlim(0, xs[-1])
     ax.set_yticks([0, 50, 100]); ax.set_yticklabels(['0%', '50%', '100%'], color=SOFT, fontsize=10)
     keep = []
@@ -84,7 +94,7 @@ def chart_png(game, follow, D, path, theme):
     ax.tick_params(length=0)
     ax.text(0, 103, f"{MK[follow]['short']}'s win chance", color=INK, fontsize=12, fontweight='bold', va='bottom', transform=ax.transData)
     sc = game['hs'] if follow == game['hk'] else game['as_']; so = game['as_'] if follow == game['hk'] else game['hs']
-    ax.text(xs[-1], 103, f"{'Won' if won else 'Lost'} {sc:.1f}–{so:.1f} vs {MK[other]['short']}", color=SOFT, fontsize=10.5, ha='right', va='bottom')
+    ax.text(xs[-1], 103, f"{'Now' if open_ else 'Won' if won else 'Lost'} {sc:.1f}–{so:.1f} vs {MK[other]['short']}", color=SOFT, fontsize=10.5, ha='right', va='bottom')
     fig.tight_layout(pad=.6)
     fig.savefig(path, facecolor=WHITE); plt.close(fig)
     return path
@@ -136,12 +146,16 @@ def race(F, theme):
                     f'<td style="{td}text-align:right">{esc(o["record"])}</td>'
                     + (f'<td style="{td}text-align:right">{pcell}{ch}</td>' if po_open else '')
                     + f'<td style="{td}text-align:right;font-weight:bold;color:{theme}">{round(o["titleOdds"] * 100)}%</td></tr>')
+        if o.get('titleOddsBefore') is not None:
+            d = round(o['titleOdds'] * 100) - round(o['titleOddsBefore'] * 100)
+            if d: rows[-1] = rows[-1].replace('%</td></tr>', f'% <span style="color:{"#2f6b3a" if d > 0 else "#a3322a"};font-size:12px">{"▲" if d > 0 else "▼"}{abs(d)}</span></td></tr>')
         txt.append(f"{o['manager']} ({o['record']}): " + (f'playoffs {pcell}, ' if po_open else '') + f"title {round(o['titleOdds'] * 100)}%")
     body = f'<table width="100%" cellpadding="0" cellspacing="0" border="0">{"".join(rows)}</table>'
     if out:
         body += f'<div style="{SANS}font-size:13px;line-height:19px;color:{SOFT};padding-top:10px">Out: {esc(", ".join(o["manager"] for o in out))}</div>'
         txt.append('Out: ' + ', '.join(o['manager'] for o in out))
     note = 'Chance to make the playoffs and to win the title, from the site\'s simulations.' if po_open else 'Chance to win the title, from the site\'s simulations.'
+    if any(o.get('titleOddsBefore') is not None for o in odds): note = 'Chance to win the title going into tonight, and the change since the semifinals began.'
     return head('The race', theme) + f'<div style="{SANS}font-size:13px;color:{SOFT};padding-bottom:6px">{note}</div>' + body, txt
 
 
@@ -165,7 +179,7 @@ def main():
     theme, paper = CFG['site']['theme'], CFG['page'].get('paperName', 'The Weekly')
     bg = CFG['site'].get('bg', '#f3ecdc')
     by_short = {m['short']: m['key'] for m in D['managers']}
-    url = f"{CFG['site']['url']}#news-{I['y']}-{I['wk']}{'-preview' if I.get('edition') else ''}"
+    url = f"{CFG['site']['url']}#news-{I['y']}-{I['wk']}{'-' + I['edition'] if I.get('edition') else ''}"
 
     # replay for charts
     games = []
@@ -174,6 +188,12 @@ def main():
         games = json.load(open(os.path.join(site_dir, 'replays', ri['file'])))['games']
     except (StopIteration, OSError, ValueError):
         pass
+    if I.get('edition') == 'pregame':
+        L = json.load(open(sys.argv[sys.argv.index('--live') + 1])); key = {t['tid']: t['key'] for t in D['live']['machine']['teams']}
+        games = [dict(g, hk=key[g['h']], ak=key[g['a']], win=None) for g in L['games']]
+        short = {m['key']: m['short'] for m in D['managers']}; now = {short[key[o['tid']]]: o for o in L['odds']}
+        for o in F['playoffOdds']:
+            if o['manager'] in now: o['titleOdds'], o['titleOddsBefore'] = now[o['manager']]['title'], now[o['manager']]['title0']
     atts = []
     def chart_for(c):
         if not c or not games: return ''
@@ -186,7 +206,7 @@ def main():
         return img(f'att{n}', f"{c['game'][0]}'s win chance against {c['game'][1]}", c.get('caption'))
 
     when = datetime.datetime.now(ET)
-    kicker = f"{I['y']} · WEEK {I['wk']}{' PREVIEW' if I.get('edition') else ''} · {when.strftime('%a, %b ').upper()}{when.day}"
+    kicker = f"{I['y']} · WEEK {I['wk']}{' ' + I['edition'].upper() if I.get('edition') else ''} · {when.strftime('%a, %b ').upper()}{when.day}"
     parts, txt = [], []
     # masthead
     parts.append(f'<tr><td align="center" bgcolor="{theme}" style="background-color:{theme};padding:26px 20px 22px;border-radius:16px 16px 0 0">'
@@ -234,7 +254,7 @@ def main():
         txt += [plain(I['signoff']), '']
     parts[-1] = parts[-1].replace('padding:0 24px 26px', 'padding:0 24px 26px;border-radius:0 0 16px 16px', 1)
     parts.append(f'<tr><td align="center" style="padding:16px 16px 8px;{SANS}font-size:12px;line-height:18px;color:{SOFT}">'
-                 f'Written from the league\'s own numbers. Every figure comes from the almanac.<br>'
+                 f'Written from the league\'s own numbers. {'League figures come from the almanac and ESPN; NFL notes are from this morning’s reports.' if I.get('edition') == 'pregame' else 'Every figure comes from the almanac.'}<br>'
                  f'<a href="{html.escape(CFG["site"]["url"])}" style="color:{SOFT}">{esc(CFG["site"]["url"].replace("https://", ""))}</a></td></tr>')
     txt += [f'Read it on the site: {url}']
     pre = esc(I.get('preheader', '')) + '&#847; ' * 60

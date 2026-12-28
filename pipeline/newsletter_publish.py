@@ -10,6 +10,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CFG = json.load(open(sys.argv[1])); issue = json.load(open(sys.argv[2]))
 facts = json.loads(subprocess.run([sys.executable, os.path.join(ROOT, 'pipeline', 'newsletter_facts.py'), sys.argv[1]],
                                   capture_output=True, text=True, check=True).stdout)
+if '--facts' in sys.argv:   # extra checked facts for a pregame: live scores, game logs
+    facts['pregame'] = json.load(open(sys.argv[sys.argv.index('--facts') + 1]))
 problems = []
 
 # ---- shape
@@ -23,9 +25,9 @@ if not over:
     if not (isinstance(issue.get('bullets'), list) and len(issue['bullets']) == 3 and all(isinstance(b, str) for b in issue['bullets'])):
         problems.append('bullets: exactly three strings')
 if not problems:
-    want = facts.get('week', 0) + (1 if issue.get('edition') == 'preview' else 0)
-    if issue.get('edition') not in (None, 'preview'): problems.append('edition can only be "preview"')
-    if issue.get('edition') == 'preview' and not facts.get('playoffs'): problems.append('a preview needs a playoff round coming up')
+    want = facts.get('week', 0) + (1 if issue.get('edition') else 0)
+    if issue.get('edition') not in (None, 'preview', 'pregame'): problems.append('edition can only be "preview" or "pregame"')
+    if issue.get('edition') and not facts.get('playoffs'): problems.append('a preview or pregame needs a playoff round coming up')
     if not over and (issue['y'], issue['wk']) != (facts['season'], want):
         problems.append(f"issue is for {issue['y']} week {issue['wk']}, but should be {facts['season']} week {want}")
     if len(issue['title']) > 80: problems.append('title is over 80 characters')
@@ -52,6 +54,7 @@ if not problems:
         problems.append('heartbreak needs "label" and "text"')
     # charts: a pair of managers from one of this week's games, first name = whose win chance is drawn
     pairs = [set(a['chartKey']) for a in (facts.get('thisWeek') or {}).get('gameArcs', [])]
+    if issue.get('edition') == 'pregame': pairs += [{g['a'], g['b']} for g in facts['playoffs']['matchups']]
     charts = [x.get('chart') for x in issue['sections'] + ([hb] if isinstance(hb, dict) else []) if x.get('chart')]
     if len(charts) > 2: problems.append('two charts per issue at most')
     for c in charts:
@@ -130,13 +133,13 @@ if '--check' in sys.argv:
     print('Issue OK.'); sys.exit()
 
 out = os.path.join(ROOT, CFG['site']['dir'], 'newsletter'); os.makedirs(out, exist_ok=True)
-name = f"{issue['y']}-w{issue['wk']:02d}{'-preview' if issue.get('edition') else ''}.json"
+name = f"{issue['y']}-w{issue['wk']:02d}{'-' + issue['edition'] if issue.get('edition') else ''}.json"
 json.dump(issue, open(os.path.join(out, name), 'w'), indent=1, ensure_ascii=False)
 # previews have their own list, so the weekly job and the GroupMe post never take one for that week's recap
 ip = os.path.join(out, 'previews.json' if issue.get('edition') else 'index.json')
 idx = json.load(open(ip)) if os.path.exists(ip) else []
 idx = [x for x in idx if (x['y'], x['wk'], x.get('edition')) != (issue['y'], issue['wk'], issue.get('edition'))]
-idx.insert(0, dict(y=issue['y'], wk=issue['wk'], title=issue['title'], dek=issue['dek'], subject=issue.get('subject'), file=name, **({'edition': 'preview'} if issue.get('edition') else {})))
+idx.insert(0, dict(y=issue['y'], wk=issue['wk'], title=issue['title'], dek=issue['dek'], subject=issue.get('subject'), file=name, **({'edition': issue['edition']} if issue.get('edition') else {})))
 idx.sort(key=lambda x: (-x['y'], -x['wk'], bool(x.get('edition'))))
 json.dump(idx, open(ip, 'w'), indent=1, ensure_ascii=False)
 print(f'Saved {os.path.relpath(os.path.join(out, name), ROOT)}\n\nGroupMe:\n{issue["groupme"]}')

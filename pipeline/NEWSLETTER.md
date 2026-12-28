@@ -114,3 +114,10 @@ no charts); it saves as `<y>-w<wk>-preview.json`, is listed in
 
 If the fact sheet says `seasonOver`, write a short champion's issue: subject, preheader, title, dek, one section,
 no tiles or charts required.
+
+## The pregame edition
+
+`"edition": "pregame"` is an extra issue for the morning of a playoff week's last game (`wk` = the week being played). It
+needs a second fact file (live scores, game logs) passed as `--facts FILE` to `newsletter_publish.py`, and the live
+snapshot passed as `--live FILE` to `newsletter_email.py`, which draws the win-chance charts and title odds as they
+stand. It saves as `<y>-w<wk>-pregame.json` and is listed in `previews.json`.

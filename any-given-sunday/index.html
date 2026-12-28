@@ -1125,9 +1125,10 @@ main:has(> .foldable) { gap: 22px; }
 
   // ------------------------------------------------------------- the weekly paper
   let NEWS = [];
+  const edRank = (i) => ({ pregame: 1, preview: 2 })[i.edition] || 0;   // newest first: recap, pregame, preview
   async function loadNews() { try { const r = await fetch('newsletter/index.json', { cache: 'no-cache' }); if (r.ok) NEWS = await r.json(); } catch (e) { NEWS = []; }
-    try { const r = await fetch('newsletter/previews.json', { cache: 'no-cache' }); if (r.ok) NEWS = NEWS.concat(await r.json()).sort((a, b) => b.y - a.y || b.wk - a.wk || (a.edition ? 1 : 0) - (b.edition ? 1 : 0)); } catch (e) { /* no previews */ } }
-  const newsId = (i) => `news-${i.y}-${i.wk}${i.edition ? '-preview' : ''}`, newsWk = (i) => `Week ${i.wk}${i.edition ? ' preview' : ''}`;
+    try { const r = await fetch('newsletter/previews.json', { cache: 'no-cache' }); if (r.ok) NEWS = NEWS.concat(await r.json()).sort((a, b) => b.y - a.y || b.wk - a.wk || edRank(a) - edRank(b)); } catch (e) { /* no previews */ } }
+  const newsId = (i) => `news-${i.y}-${i.wk}${i.edition ? '-' + i.edition : ''}`, newsWk = (i) => `Week ${i.wk}${i.edition ? ' ' + i.edition : ''}`;
   const ppTable = (t) => t ? `<div style="overflow-x:auto"><table class="pp-tb"><thead><tr>${t.cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map((c) => `<td>${mdLite(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
   const mdLite = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   function paperTeaserHtml() {
@@ -1136,12 +1137,12 @@ main:has(> .foldable) { gap: 22px; }
       <a class="sheet paper-teaser" href="#${newsId(i)}"><span class="pp-mast">${esc(LG.paper)}</span><b class="pp-title">${esc(i.title)}</b><span class="pp-dek">${esc(i.dek)}</span><span class="pp-go">Read the full issue →</span></a></section>`;
   }
   function newsView(y, wk, ed) {
-    const i = NEWS.find((x) => x.y === y && x.wk === wk && !!x.edition === !!ed);
+    const i = NEWS.find((x) => x.y === y && x.wk === wk && (x.edition || '') === (ed || '').replace('-', ''));
     if (!i) return notFound();
     return `<section class="paper" id="paper-body"><div class="crumbs"><a href="#seasons">Seasons</a><span>/</span><a href="#s-${y}">${y}</a><span>/</span><span>${newsWk(i)}</span></div><div class="loading">Loading the issue…</div></section>`;
   };
   async function newsAfter(y, wk, ed) {
-    const i = NEWS.find((x) => x.y === y && x.wk === wk && !!x.edition === !!ed); if (!i) return;
+    const i = NEWS.find((x) => x.y === y && x.wk === wk && (x.edition || '') === (ed || '').replace('-', '')); if (!i) return;
     let doc; try { doc = await (await fetch('newsletter/' + i.file, { cache: 'no-cache' })).json(); } catch (e) { return; }
     const others = NEWS.filter((x) => x !== i).slice(0, 8);
     const el = $('paper-body'); if (!el) return;
@@ -1180,7 +1181,7 @@ main:has(> .foldable) { gap: 22px; }
       <line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" class="wp-mid"/><path d="${d}" class="wp-line" style="stroke-width:2.2"/>
       <circle cx="${X(xs[i]).toFixed(1)}" cy="${Y(ys[i]).toFixed(1)}" r="5" fill="var(--brass)" stroke="var(--sheet)" stroke-width="2"/>
       <text x="${Math.min(W - 8, Math.max(8, X(xs[i]))).toFixed(1)}" y="${(Y(ys[i]) + (ys[i] < 0.5 ? -12 : 20)).toFixed(1)}" text-anchor="${X(xs[i]) < 90 ? 'start' : X(xs[i]) > W - 90 ? 'end' : 'middle'}" class="ppc-note">${Math.round(ys[i] * 100)}% · ${esc(when)}</text></svg>
-      <div class="ppc-key"><span><i style="background:${COLORS[follow]}"></i>${esc(mgr(follow).short)}'s win chance</span><span>${won ? 'Won' : 'Lost'} ${f1(flip ? src.as_ : src.hs)}–${f1(flip ? src.hs : src.as_)}</span></div>`;
+      <div class="ppc-key"><span><i style="background:${COLORS[follow]}"></i>${esc(mgr(follow).short)}'s win chance</span><span>${src.final === false ? 'Now' : won ? 'Won' : 'Lost'} ${f1(flip ? src.as_ : src.hs)}–${f1(flip ? src.hs : src.as_)}</span></div>`;
   }
   // ------------------------------------------------------------- who are you / ticker
   const ME_STORE = 'almanac-me:' + LG.site;
@@ -3146,7 +3147,7 @@ main:has(> .foldable) { gap: 22px; }
     else if ((m = h.match(/^s-(\d{4})$/))) { const live_ = D.meta.cur && +m[1] === D.meta.cur.y && !seasonOf(+m[1]).done; tab = live_ ? 'now' : 'seasons'; html = views.season(+m[1]); after = () => seasonAfter(+m[1]); }
     else if ((m = h.match(/^rp-(\d{4})-(\d{1,2})-([a-z]+)-([a-z]+)$/))) { const y = +m[1]; const live_ = D.meta.cur && y === D.meta.cur.y && !seasonOf(y).done; tab = live_ ? 'now' : 'seasons'; html = views.season(y); after = async () => { seasonAfter(y); const src = await replayFor(y, +m[2], m[3], m[4]); if (src) openReplay(src); }; }
     else if (h === 'machine') { tab = 'machine'; html = views.machine(); after = machineAfter; }
-    else if ((m = h.match(/^news-(\d{4})-(\d{1,2})(-preview)?$/))) { tab = 'home'; html = newsView(+m[1], +m[2], m[3]); after = () => newsAfter(+m[1], +m[2], m[3]); }
+    else if ((m = h.match(/^news-(\d{4})-(\d{1,2})(-preview|-pregame)?$/))) { tab = 'home'; html = newsView(+m[1], +m[2], m[3]); after = () => newsAfter(+m[1], +m[2], m[3]); }
     else if (h === 'history') { tab = 'seasons'; html = views.seasons(); after = () => { const t = $('timeline'); if (t) { unfold(t); t.scrollIntoView(); } }; }
     else if ((m = h.match(/^w-(\d{4})-([a-z]+)$/))) { tab = 'managers'; html = views.wrapped(+m[1], m[2]); after = wrappedAfter; }
     else if ((m = h.match(/^compare(?:-([a-z]+)-([a-z]+))?$/))) { tab = 'managers'; html = views.compare(m[1], m[2]); after = compareAfter; }
