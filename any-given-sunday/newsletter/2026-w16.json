@@ -1,0 +1,105 @@
+{
+ "y": 2026,
+ "wk": 16,
+ "subject": "The best team in the league scored 78.5",
+ "preheader": "Plus: Prithvi was at 84% and the lead changed 16 times.",
+ "title": "Tony Routs Clark by 64 as Tyler Escapes Prithvi's 84%",
+ "dek": "Tony beats Clark 142.5 to 78.5 after losing to him twice this season, Tyler survives 16 lead changes to beat Prithvi 124.9 to 120.3, and the final is a rematch.",
+ "tiles": [
+  [
+   "64.0",
+   "TONY'S MARGIN"
+  ],
+  [
+   "84%",
+   "PRITHVI'S HIGH"
+  ],
+  [
+   "16",
+   "LEAD CHANGES"
+  ]
+ ],
+ "bullets": [
+  "Tony beat Clark 142.5 to 78.5. Clark had the most points in the league and never got above 49%.",
+  "Prithvi was at 84% at 6:32pm Sunday. Tyler won 124.9 to 120.3 and is now 16–5 against him all time.",
+  "Our preview said Tyler's best lineup needed Cam Ward. He started Jared Goff, who outscored Ward 12.8 to 8.3."
+ ],
+ "sections": [
+  {
+   "head": "Third time",
+   "body": [
+    "Clark beat Tony twice this season, once by nearly double. On Friday night at 10:35pm Jaxon Smith-Njigba caught a 29-yd touchdown, and the lead never changed hands all weekend. Clark's win chance peaked at 49% on Saturday afternoon. Final: **142.5 to 78.5**.",
+    "This was supposed to be the dangerous team. Clark outscored everybody in the regular season (2016.6), carried the top power rating (+4.7) and ranked sixth of 124 team-seasons by dominance. Then he started Tommy DeVito (1.6) and Brock Purdy (2.4), left Pat Bryant's 22.1 and Tyler Warren's 17.8 on the bench, and had his worst bench week of the season, 44.8, in the game that ended it. His best lineup was 123.3, which still loses.",
+    "Tony's big decision went the other way. He started Spencer Rattler over C.J. Stroud, and Rattler scored 24.4, the most on his team, while Stroud had 13.9 on the bench. Tony's lineup was 3.7 off perfect. Clark still leads the all-time series 12–10, which he can frame."
+   ],
+   "chart": {
+    "game": [
+     "Tony",
+     "Clark"
+    ],
+    "caption": "Tony's win chance through the weekend. The lead never changed hands."
+   }
+  },
+  {
+   "head": "The final",
+   "body": [
+    "Tony against Tyler, and they've done this before. In the 2022 final Tyler won 156.1 to 100.0. They split this season: Tyler 168.9 to 116.9 in Week 4, Tony 111.9 to 92.8 in Week 13. The all-time series is 10–9 Tyler.",
+    "Tyler is a 58% favorite, projected 137.2 to 131.7, with Joe Burrow (20.2) and Kenneth Walker III (19.7) at the top. Tony's biggest projection is Jaxon Smith-Njigba at 18.0. Each of them has one title, Tyler from 2022 and Tony from 2024, so somebody gets a second."
+   ]
+  },
+  {
+   "head": "Everyone else",
+   "body": [
+    "Kyle beat Peyton 98.1 to 86.9 with Braelon Allen's 19.5 and Emeka Egbuka's 18.9 on his bench. Kyle's best lineup was 138.8. Peyton's best was 91.7, so the commissioner lost to a team with its second- and third-best scorers on the bench. (Nico Collins, started: 2.8.)",
+    "Sagar beat Stephen 129.9 to 104.5 with Jacory Croskey-Merritt scoring 20.7 on his bench. Evan beat Greg 97.4 to 60.4, and Greg started Mike Evans and Pat Freiermuth, who scored zero apiece."
+   ]
+  },
+  {
+   "head": "The bench podium",
+   "body": [
+    "Nobody moved. Tyler held second by benching Rashee Rice (15.6) for Jordan Addison (4.7), which is one way to defend a medal. He's at 251.9 for the season."
+   ],
+   "table": {
+    "cols": [
+     "Manager",
+     "Left",
+     "Per week",
+     "Worst week"
+    ],
+    "rows": [
+     [
+      "**1. Evan**",
+      "336.7",
+      "22.4",
+      "60.7 (Wk 7)"
+     ],
+     [
+      "**2. Tyler**",
+      "251.9",
+      "16.8",
+      "59.1 (Wk 3)"
+     ],
+     [
+      "**3. Sagar**",
+      "225.5",
+      "15.0",
+      "36.5 (Wk 1)"
+     ]
+    ]
+   }
+  }
+ ],
+ "heartbreak": {
+  "label": "Prithvi, at 84% on Sunday night",
+  "text": "At 6:32pm Sunday, Prithvi had an 84% chance of reaching the final. The lead changed hands 16 times in this one, and Jahmyr Gibbs' touchdown was the biggest swing of the week at 36%. At 6:50pm Prithvi's own quarterback, Patrick Mahomes, threw a 3-yd touchdown to Tyler's Kenneth Walker III, the play that started Tyler's comeback. George Pickens finished with 26.3 and two touchdown catches, and Tyler won 124.9 to 120.3. Prithvi's best lineup was 126.6. Tommy Tremble started and scored -0.1.",
+  "chart": {
+   "game": [
+    "Prithvi",
+    "Tyler"
+   ],
+   "caption": "Prithvi's win chance through the weekend. He peaked at 84% at 6:32pm Sunday."
+  }
+ },
+ "signoff": "One game left. Clark, we won't mention Tommy DeVito again until August.",
+ "groupme": "The Sunday Sheet is out. Clark, the best team in the league, scored 78.5 in a semifinal. Prithvi was at 84% before 16 lead changes went Tyler's way. And the final is a 2022 rematch."
+}
